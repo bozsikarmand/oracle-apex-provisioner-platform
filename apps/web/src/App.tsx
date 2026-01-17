@@ -1,9 +1,14 @@
 import { Routes, Route, Link, Navigate } from 'react-router-dom';
-import { Home, Users, Briefcase, Settings, LogOut, UserCircle } from 'lucide-react';
+import { Home, Users, Briefcase, Settings as SettingsIcon, Server, LogOut, UserCircle, UserCog, FileText, Activity } from 'lucide-react';
 import { useAuth } from './lib/auth';
 import Dashboard from './pages/Dashboard';
 import Tenants from './pages/Tenants';
 import Jobs from './pages/Jobs';
+import SettingsPage from './pages/Settings';
+import Resources from './pages/Resources';
+import UsersPage from './pages/Users';
+import AuditLog from './pages/AuditLog';
+import Monitoring from './pages/Monitoring';
 import Login from './pages/Login';
 
 function App() {
@@ -37,7 +42,11 @@ function App() {
           <NavLink to="/" icon={<Home size={20} />} label="Dashboard" />
           <NavLink to="/tenants" icon={<Users size={20} />} label="Tenants" />
           <NavLink to="/jobs" icon={<Briefcase size={20} />} label="Jobs" />
-          <NavLink to="/settings" icon={<Settings size={20} />} label="Settings" />
+          <NavLink to="/resources" icon={<Server size={20} />} label="Resources" />
+          <NavLink to="/users" icon={<UserCog size={20} />} label="Users" />
+          <NavLink to="/audit" icon={<FileText size={20} />} label="Audit Log" />
+          <NavLink to="/monitoring" icon={<Activity size={20} />} label="Monitoring" />
+          <NavLink to="/settings" icon={<SettingsIcon size={20} />} label="Settings" />
         </nav>
         <UserMenu />
       </aside>
@@ -48,6 +57,11 @@ function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/tenants" element={<Tenants />} />
           <Route path="/jobs" element={<Jobs />} />
+          <Route path="/resources" element={<Resources />} />
+          <Route path="/users" element={<UsersPage />} />
+          <Route path="/audit" element={<AuditLog />} />
+          <Route path="/monitoring" element={<Monitoring />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

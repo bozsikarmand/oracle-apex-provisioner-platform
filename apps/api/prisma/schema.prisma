@@ -30,6 +30,7 @@ model Tenant {
 
   jobs      Job[]
   users     User[]
+  resources Resource[]
 
   @@map("tenants")
 }
@@ -163,4 +164,107 @@ enum LogLevel {
   INFO
   WARN
   ERROR
+}
+
+// Audit log for tracking user actions
+model AuditLog {
+  id        String   @id @default(cuid())
+
+  // Who performed the action
+  userId    String?
+  userEmail String?
+
+  // What action was performed
+  action    AuditAction
+  resource  String       // e.g., "tenant", "job", "user"
+  resourceId String?
+
+  // Additional context
+  details   Json?
+  ipAddress String?
+  userAgent String?
+
+  // Result
+  success   Boolean @default(true)
+  error     String?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([resource, resourceId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+enum AuditAction {
+  // Auth
+  LOGIN
+  LOGOUT
+  LOGIN_FAILED
+  PASSWORD_CHANGED
+
+  // Tenants
+  TENANT_CREATED
+  TENANT_UPDATED
+  TENANT_DELETED
+
+  // Jobs
+  JOB_CREATED
+  JOB_CANCELLED
+
+  // Users
+  USER_CREATED
+  USER_UPDATED
+  USER_DELETED
+}
+
+// Resource inventory for tracking provisioned VMs
+model Resource {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+
+  // Resource type and identification
+  type      ResourceType
+  name      String
+  vmId      Int?         // Proxmox VM ID
+  ipAddress String?
+
+  // Proxmox details
+  proxmoxNode String?
+  proxmoxVmName String?
+
+  // Status
+  status    ResourceStatus @default(PENDING)
+
+  // Metadata (CPU, RAM, disk, etc.)
+  metadata  Json?
+
+  // Created by which job
+  jobId     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, type])
+  @@index([tenantId])
+  @@index([status])
+  @@map("resources")
+}
+
+enum ResourceType {
+  VM_PROXY    // Traefik + cloudflared
+  VM_WEB      // Tomcat + ORDS
+  VM_DB       // Oracle DB + APEX
+}
+
+enum ResourceStatus {
+  PENDING     // Not yet provisioned
+  CREATING    // Being created
+  RUNNING     // Active and healthy
+  STOPPED     // Stopped/shutdown
+  ERROR       // Error state
+  DESTROYING  // Being destroyed
+  DESTROYED   // Destroyed
 }

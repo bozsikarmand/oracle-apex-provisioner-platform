@@ -5,3 +5,173 @@
 body {
   @apply bg-gray-50 text-gray-900;
 }
+
+/* Dark mode styles */
+.dark body,
+html.dark body {
+  @apply bg-gray-900 text-gray-100;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+/* Dark mode component overrides */
+.dark .bg-white {
+  @apply bg-gray-800;
+}
+
+.dark .bg-gray-50 {
+  @apply bg-gray-900;
+}
+
+.dark .bg-gray-100 {
+  @apply bg-gray-700;
+}
+
+.dark .bg-gray-200 {
+  @apply bg-gray-600;
+}
+
+.dark .text-gray-900 {
+  @apply text-gray-100;
+}
+
+.dark .text-gray-700 {
+  @apply text-gray-300;
+}
+
+.dark .text-gray-600 {
+  @apply text-gray-400;
+}
+
+.dark .text-gray-500 {
+  @apply text-gray-400;
+}
+
+.dark .text-gray-400 {
+  @apply text-gray-500;
+}
+
+.dark .border-gray-200 {
+  @apply border-gray-700;
+}
+
+.dark .border-gray-300 {
+  @apply border-gray-600;
+}
+
+.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
+  @apply border-gray-700;
+}
+
+.dark .hover\:bg-gray-50:hover {
+  @apply bg-gray-700;
+}
+
+.dark .hover\:bg-gray-100:hover {
+  @apply bg-gray-600;
+}
+
+.dark .hover\:bg-gray-200:hover {
+  @apply bg-gray-500;
+}
+
+.dark .hover\:bg-gray-300:hover {
+  @apply bg-gray-500;
+}
+
+.dark .shadow {
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 1px 2px -1px rgb(0 0 0 / 0.3);
+}
+
+.dark .shadow-lg {
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.4), 0 4px 6px -4px rgb(0 0 0 / 0.4);
+}
+
+/* Form elements */
+.dark input,
+.dark select,
+.dark textarea {
+  @apply bg-gray-700 border-gray-600 text-gray-100;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  @apply text-gray-400;
+}
+
+.dark input:focus,
+.dark select:focus,
+.dark textarea:focus {
+  @apply border-blue-500 ring-blue-500;
+}
+
+/* Skeleton loader in dark mode */
+.dark .animate-pulse {
+  @apply bg-gray-700;
+}
+
+/* Tables */
+.dark thead {
+  @apply bg-gray-700;
+}
+
+.dark tbody tr:hover {
+  @apply bg-gray-700;
+}
+
+/* Modal backdrop */
+.dark .bg-black {
+  @apply bg-opacity-70;
+}
+
+/* Status badges dark mode */
+.dark .bg-green-100 {
+  @apply bg-green-900/50;
+}
+
+.dark .bg-red-100 {
+  @apply bg-red-900/50;
+}
+
+.dark .bg-yellow-100 {
+  @apply bg-yellow-900/50;
+}
+
+.dark .bg-blue-100 {
+  @apply bg-blue-900/50;
+}
+
+.dark .bg-gray-100 {
+  @apply bg-gray-700;
+}
+
+.dark .text-green-800 {
+  @apply text-green-300;
+}
+
+.dark .text-red-800 {
+  @apply text-red-300;
+}
+
+.dark .text-yellow-800 {
+  @apply text-yellow-300;
+}
+
+.dark .text-blue-800 {
+  @apply text-blue-300;
+}
+
+/* Error backgrounds */
+.dark .bg-red-50 {
+  @apply bg-red-900/30;
+}
+
+.dark .text-red-700 {
+  @apply text-red-300;
+}
+
+.dark .text-red-600 {
+  @apply text-red-400;
+}

@@ -7,6 +7,12 @@ import {
   suggestNetworkPrefix,
   suggestVmIdOffset,
 } from '../utils/validation.js';
+import {
+  getSecretProvider,
+  isProviderAvailable,
+  getAvailableProviders,
+} from '../services/secrets/index.js';
+import { auditRequest } from '../services/audit.js';
 
 export const tenantRouter = Router();
 
@@ -66,6 +72,25 @@ tenantRouter.get('/:id', requireTenantAccess, async (req, res) => {
   }
 });
 
+// Get available secret providers
+tenantRouter.get('/providers', requireRole('ADMIN'), async (_req, res) => {
+  try {
+    const available = getAvailableProviders();
+    const all = ['bitwarden', 'vault', 'aws', 'azure', 'gcp', '1password', 'doppler'];
+
+    res.json({
+      available,
+      all: all.map((name) => ({
+        name,
+        configured: available.includes(name),
+      })),
+    });
+  } catch (error) {
+    console.error('Failed to list providers:', error);
+    res.status(500).json({ error: 'Failed to list providers' });
+  }
+});
+
 // Get suggested configuration for new tenant
 tenantRouter.get('/suggest/config', requireRole('ADMIN'), async (req, res) => {
   try {
@@ -92,6 +117,14 @@ tenantRouter.post('/', requireRole('ADMIN'), async (req, res) => {
   try {
     const data = createTenantSchema.parse(req.body);
 
+    // Check if secret provider is available
+    if (!isProviderAvailable(data.secretProvider)) {
+      return res.status(400).json({
+        error: `Secret provider "${data.secretProvider}" is not configured`,
+        availableProviders: getAvailableProviders(),
+      });
+    }
+
     // Validate network prefix and VM ID offset
     const validation = await validateTenantConfig({
       networkPrefix: data.networkPrefix,
@@ -106,17 +139,56 @@ tenantRouter.post('/', requireRole('ADMIN'), async (req, res) => {
       });
     }
 
+    // Create tenant first
     const tenant = await prisma.tenant.create({
       data,
     });
 
-    res.status(201).json(tenant);
+    // Create secret project for the tenant
+    try {
+      const provider = getSecretProvider(data.secretProvider);
+      const project = await provider.createProject(tenant.id, tenant.name);
+
+      // Update tenant with project ID
+      await prisma.tenant.update({
+        where: { id: tenant.id },
+        data: { secretProjectId: project.id },
+      });
+
+      // Initialize secrets
+      await provider.initializeTenantSecrets(project.id, {
+        tenantName: tenant.name,
+      });
+
+      // Activate tenant
+      const updatedTenant = await prisma.tenant.update({
+        where: { id: tenant.id },
+        data: { status: 'ACTIVE', secretProjectId: project.id },
+      });
+
+      // Audit log
+      await auditRequest(req, {
+        action: 'TENANT_CREATED',
+        resource: 'tenant',
+        resourceId: tenant.id,
+        details: { name: tenant.name, email: tenant.email },
+      });
+
+      res.status(201).json(updatedTenant);
+    } catch (secretError) {
+      // Rollback tenant creation if secret setup fails
+      await prisma.tenant.delete({ where: { id: tenant.id } });
+      throw secretError;
+    }
   } catch (error) {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.errors });
     }
     console.error('Failed to create tenant:', error);
-    res.status(500).json({ error: 'Failed to create tenant' });
+    res.status(500).json({
+      error: 'Failed to create tenant',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    });
   }
 });
 
@@ -158,6 +230,14 @@ tenantRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
       data,
     });
 
+    // Audit log
+    await auditRequest(req, {
+      action: 'TENANT_UPDATED',
+      resource: 'tenant',
+      resourceId: tenant.id,
+      details: data,
+    });
+
     res.json(tenant);
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -174,6 +254,13 @@ tenantRouter.delete('/:id', requireRole('ADMIN'), async (req, res) => {
     await prisma.tenant.update({
       where: { id: req.params.id },
       data: { status: 'DELETED' },
+    });
+
+    // Audit log
+    await auditRequest(req, {
+      action: 'TENANT_DELETED',
+      resource: 'tenant',
+      resourceId: req.params.id,
     });
 
     res.status(204).send();

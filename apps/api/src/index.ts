@@ -7,9 +7,19 @@ import { userRouter } from './routes/users.js';
 import { tenantRouter } from './routes/tenants.js';
 import { jobRouter } from './routes/jobs.js';
 import { healthRouter } from './routes/health.js';
+import { eventsRouter } from './routes/events.js';
+import { auditRouter } from './routes/audit.js';
+import { resourceRouter } from './routes/resources.js';
+import { backupRouter } from './routes/backup.js';
 import { authenticate } from './middleware/auth.js';
+import { initializeEmail } from './services/email.js';
+import { apiRateLimit, authRateLimit } from './middleware/rateLimit.js';
+import { requestLogger } from './middleware/requestLogger.js';
 
 config();
+
+// Initialize email service
+initializeEmail();
 
 const app = express();
 const prisma = new PrismaClient();
@@ -20,15 +30,20 @@ const HOST = process.env.API_HOST || '0.0.0.0';
 // Middleware
 app.use(cors());
 app.use(express.json());
+app.use(requestLogger);
 
 // Routes
 app.use('/api/health', healthRouter);
-app.use('/api/auth', authRouter);
+app.use('/api/auth', authRateLimit, authRouter);
 
-// Protected routes
-app.use('/api/users', authenticate, userRouter);
-app.use('/api/tenants', authenticate, tenantRouter);
-app.use('/api/jobs', authenticate, jobRouter);
+// Protected routes (with rate limiting)
+app.use('/api/users', authenticate, apiRateLimit, userRouter);
+app.use('/api/tenants', authenticate, apiRateLimit, tenantRouter);
+app.use('/api/jobs', authenticate, apiRateLimit, jobRouter);
+app.use('/api/events', authenticate, eventsRouter); // SSE - no rate limit
+app.use('/api/audit', authenticate, apiRateLimit, auditRouter);
+app.use('/api/resources', authenticate, apiRateLimit, resourceRouter);
+app.use('/api/backup', authenticate, backupRouter);
 
 // Error handler
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

@@ -6,9 +6,9 @@ import {
   generateAccessToken,
   generateRefreshToken,
   getRefreshTokenExpiry,
-  verifyAccessToken,
 } from '../utils/jwt.js';
 import { authenticate } from '../middleware/auth.js';
+import { audit, getAuditContext } from '../services/audit.js';
 
 export const authRouter = Router();
 
@@ -85,17 +85,40 @@ authRouter.post('/login', async (req, res) => {
       include: { tenant: true },
     });
 
+    const auditContext = {
+      ...getAuditContext(req),
+      userEmail: data.email,
+    };
+
     if (!user) {
+      await audit(auditContext, {
+        action: 'LOGIN_FAILED',
+        resource: 'auth',
+        details: { reason: 'User not found' },
+        success: false,
+      });
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
     if (!user.isActive) {
+      await audit({ ...auditContext, userId: user.id }, {
+        action: 'LOGIN_FAILED',
+        resource: 'auth',
+        details: { reason: 'Account disabled' },
+        success: false,
+      });
       return res.status(401).json({ error: 'Account is disabled' });
     }
 
     // Verify password
     const isValid = await verifyPassword(user.password, data.password);
     if (!isValid) {
+      await audit({ ...auditContext, userId: user.id }, {
+        action: 'LOGIN_FAILED',
+        resource: 'auth',
+        details: { reason: 'Invalid password' },
+        success: false,
+      });
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
@@ -118,6 +141,13 @@ authRouter.post('/login', async (req, res) => {
         userAgent: req.headers['user-agent'],
         ipAddress: req.ip,
       },
+    });
+
+    // Log successful login
+    await audit({ ...auditContext, userId: user.id }, {
+      action: 'LOGIN',
+      resource: 'auth',
+      resourceId: user.id,
     });
 
     res.json({
@@ -222,6 +252,13 @@ authRouter.post('/logout', authenticate, async (req, res) => {
       });
     }
 
+    // Log logout
+    await audit(getAuditContext(req), {
+      action: 'LOGOUT',
+      resource: 'auth',
+      resourceId: req.user!.userId,
+    });
+
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
     console.error('Logout failed:', error);
@@ -296,6 +333,13 @@ authRouter.post('/change-password', authenticate, async (req, res) => {
     // Invalidate all other sessions
     await prisma.session.deleteMany({
       where: { userId: user.id },
+    });
+
+    // Log password change
+    await audit(getAuditContext(req), {
+      action: 'PASSWORD_CHANGED',
+      resource: 'user',
+      resourceId: user.id,
     });
 
     res.json({ message: 'Password changed successfully' });

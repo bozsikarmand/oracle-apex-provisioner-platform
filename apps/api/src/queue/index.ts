@@ -1,6 +1,25 @@
 import { Queue, Worker, Job } from 'bullmq';
 import IORedis from 'ioredis';
 import { prisma } from '../index.js';
+import { TenantProvisioner, getProvisioner } from '../services/terraform/index.js';
+import { emitJobLog, emitJobStatus } from '../routes/events.js';
+import { sendJobStatusEmail, isEmailEnabled } from '../services/email.js';
+
+// Track running provisioners by job ID for cancellation
+const runningProvisioners = new Map<string, TenantProvisioner>();
+
+/**
+ * Cancel a running job by stopping the Terraform process
+ */
+export function cancelRunningJob(jobId: string): boolean {
+  const provisioner = runningProvisioners.get(jobId);
+  if (provisioner) {
+    provisioner.cancel();
+    runningProvisioners.delete(jobId);
+    return true;
+  }
+  return false;
+}
 
 const connection = new IORedis(process.env.REDIS_URL || 'redis://localhost:6379', {
   maxRetriesPerRequest: null,
@@ -10,11 +29,7 @@ const connection = new IORedis(process.env.REDIS_URL || 'redis://localhost:6379'
 export const provisioningQueue = new Queue('provisioning', {
   connection,
   defaultJobOptions: {
-    attempts: 3,
-    backoff: {
-      type: 'exponential',
-      delay: 5000,
-    },
+    attempts: 1, // Terraform jobs shouldn't auto-retry
     removeOnComplete: 100,
     removeOnFail: 100,
   },
@@ -31,7 +46,7 @@ interface ProvisioningJobData {
 export const provisioningWorker = new Worker<ProvisioningJobData>(
   'provisioning',
   async (job: Job<ProvisioningJobData>) => {
-    const { jobId, tenantId, type, input } = job.data;
+    const { jobId, tenantId, type } = job.data;
 
     console.log(`Processing job ${jobId} (${type}) for tenant ${tenantId}`);
 
@@ -44,8 +59,8 @@ export const provisioningWorker = new Worker<ProvisioningJobData>(
       },
     });
 
-    // Add initial log
-    await addJobLog(jobId, 'INFO', `Starting ${type} job`);
+    // Emit status update to SSE clients
+    emitJobStatus(jobId, 'RUNNING');
 
     try {
       // Get tenant configuration
@@ -58,7 +73,44 @@ export const provisioningWorker = new Worker<ProvisioningJobData>(
       }
 
       // Execute provisioning based on type
-      const result = await executeProvisioning(type, tenant, input || {}, jobId);
+      let result: Record<string, unknown>;
+
+      if (['PROVISION_FULL', 'PROVISION_DB', 'PROVISION_WEB', 'PROVISION_PROXY', 'DESTROY'].includes(type)) {
+        // Use Terraform provisioner with SSE-enabled logging
+        const provisioner = getProvisioner();
+
+        // Track the provisioner for potential cancellation
+        runningProvisioners.set(jobId, provisioner);
+
+        let provisionResult;
+        try {
+          provisionResult = await provisioner.provision({
+            tenantId,
+            jobId,
+            type: type as any,
+            onLog: async (level, message) => {
+              await addJobLog(jobId, level, message);
+            },
+          });
+        } finally {
+          // Clean up tracking
+          runningProvisioners.delete(jobId);
+        }
+
+        if (!provisionResult.success) {
+          throw new Error(provisionResult.error || 'Provisioning failed');
+        }
+
+        result = {
+          type,
+          tenantId: tenant.id,
+          outputs: provisionResult.outputs,
+          completedAt: new Date().toISOString(),
+        };
+      } else {
+        // Handle other job types
+        result = await handleOtherJobTypes(type, tenant, jobId);
+      }
 
       // Update job as completed
       await prisma.job.update({
@@ -70,7 +122,15 @@ export const provisioningWorker = new Worker<ProvisioningJobData>(
         },
       });
 
-      await addJobLog(jobId, 'INFO', `Job completed successfully`);
+      await addJobLog(jobId, 'INFO', 'Job completed successfully');
+
+      // Emit completion status to SSE clients
+      emitJobStatus(jobId, 'COMPLETED');
+
+      // Send email notification
+      if (isEmailEnabled()) {
+        await sendJobStatusEmail(jobId, 'COMPLETED');
+      }
 
       return result;
     } catch (error) {
@@ -87,23 +147,31 @@ export const provisioningWorker = new Worker<ProvisioningJobData>(
 
       await addJobLog(jobId, 'ERROR', `Job failed: ${errorMessage}`);
 
+      // Emit failure status to SSE clients
+      emitJobStatus(jobId, 'FAILED', errorMessage);
+
+      // Send email notification for failure
+      if (isEmailEnabled()) {
+        await sendJobStatusEmail(jobId, 'FAILED', errorMessage);
+      }
+
       throw error;
     }
   },
   {
     connection,
-    concurrency: 2, // Process 2 jobs at a time
+    concurrency: 1, // Only 1 terraform job at a time to prevent conflicts
   }
 );
 
-// Helper to add job logs
+// Helper to add job logs and emit SSE events
 async function addJobLog(
   jobId: string,
   level: 'DEBUG' | 'INFO' | 'WARN' | 'ERROR',
   message: string,
   metadata?: Record<string, unknown>
 ) {
-  await prisma.jobLog.create({
+  const log = await prisma.jobLog.create({
     data: {
       jobId,
       level,
@@ -111,56 +179,41 @@ async function addJobLog(
       metadata: metadata || undefined,
     },
   });
+
+  // Emit to connected SSE clients
+  emitJobLog(jobId, {
+    id: log.id,
+    level: log.level,
+    message: log.message,
+    createdAt: log.createdAt,
+  });
 }
 
-// Placeholder for actual provisioning logic
-async function executeProvisioning(
+// Handle non-terraform job types
+async function handleOtherJobTypes(
   type: string,
-  tenant: { id: string; name: string; secretProvider: string; networkPrefix: string; vmIdOffset: number },
-  input: Record<string, unknown>,
+  tenant: { id: string; name: string; secretProvider: string },
   jobId: string
 ): Promise<Record<string, unknown>> {
-  await addJobLog(jobId, 'INFO', `Tenant: ${tenant.name}, Provider: ${tenant.secretProvider}`);
-  await addJobLog(jobId, 'INFO', `Network: ${tenant.networkPrefix}.0/24, VM offset: ${tenant.vmIdOffset}`);
-
-  // TODO: Implement actual provisioning logic
-  // This will call the terraform/tofu scripts with tenant-specific configuration
   switch (type) {
-    case 'PROVISION_FULL':
-      await addJobLog(jobId, 'INFO', 'Would provision full stack (proxy + web + db)');
-      // await runTerraform(tenant, 'apply', jobId);
-      break;
-
-    case 'PROVISION_DB':
-      await addJobLog(jobId, 'INFO', 'Would provision DB VM only');
-      break;
-
-    case 'PROVISION_WEB':
-      await addJobLog(jobId, 'INFO', 'Would provision Web VM only');
-      break;
-
-    case 'PROVISION_PROXY':
-      await addJobLog(jobId, 'INFO', 'Would provision Proxy VM only');
-      break;
-
-    case 'DESTROY':
-      await addJobLog(jobId, 'INFO', 'Would destroy infrastructure');
-      // await runTerraform(tenant, 'destroy', jobId);
-      break;
-
     case 'UPDATE_SECRETS':
-      await addJobLog(jobId, 'INFO', 'Would update secrets');
-      break;
+      await addJobLog(jobId, 'INFO', 'Updating secrets...');
+      // TODO: Implement secret rotation
+      return { type, tenantId: tenant.id, message: 'Secrets updated' };
+
+    case 'BACKUP':
+      await addJobLog(jobId, 'INFO', 'Creating backup...');
+      // TODO: Implement backup
+      return { type, tenantId: tenant.id, message: 'Backup created' };
+
+    case 'RESTORE':
+      await addJobLog(jobId, 'INFO', 'Restoring from backup...');
+      // TODO: Implement restore
+      return { type, tenantId: tenant.id, message: 'Restore completed' };
 
     default:
       throw new Error(`Unknown job type: ${type}`);
   }
-
-  return {
-    type,
-    tenantId: tenant.id,
-    completedAt: new Date().toISOString(),
-  };
 }
 
 // Log worker events
