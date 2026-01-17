@@ -29,6 +29,7 @@ model Tenant {
   updatedAt DateTime @updatedAt
 
   jobs      Job[]
+  users     User[]
 
   @@map("tenants")
 }
@@ -86,6 +87,59 @@ enum JobStatus {
   COMPLETED
   FAILED
   CANCELLED
+}
+
+// User accounts for authentication
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // bcrypt hashed
+  name      String
+
+  role      UserRole @default(TENANT_USER)
+
+  // For tenant users, link to their tenant
+  tenantId  String?
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+
+  // Account status
+  isActive  Boolean  @default(true)
+
+  // Password reset
+  resetToken       String?
+  resetTokenExpiry DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions  Session[]
+
+  @@index([tenantId])
+  @@map("users")
+}
+
+enum UserRole {
+  ADMIN        // Platform admin - full access
+  TENANT_ADMIN // Tenant admin - manage own tenant
+  TENANT_USER  // Tenant user - view only
+}
+
+// Session for JWT refresh tokens
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  refreshToken String   @unique
+  expiresAt    DateTime
+
+  userAgent    String?
+  ipAddress    String?
+
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@map("sessions")
 }
 
 // Job execution logs

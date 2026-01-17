@@ -1,6 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../index.js';
+import { requireRole, requireTenantAccess } from '../middleware/auth.js';
+import {
+  validateTenantConfig,
+  suggestNetworkPrefix,
+  suggestVmIdOffset,
+} from '../utils/validation.js';
 
 export const tenantRouter = Router();
 
@@ -13,10 +19,15 @@ const createTenantSchema = z.object({
   vmIdOffset: z.number().int().min(100).max(9000).default(100),
 });
 
-// List all tenants
-tenantRouter.get('/', async (_req, res) => {
+// List all tenants (admin sees all, tenant users see their own)
+tenantRouter.get('/', async (req, res) => {
   try {
+    const where = req.user?.role === 'ADMIN'
+      ? {}
+      : { id: req.user?.tenantId };
+
     const tenants = await prisma.tenant.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
       include: {
         _count: {
@@ -31,8 +42,8 @@ tenantRouter.get('/', async (_req, res) => {
   }
 });
 
-// Get single tenant
-tenantRouter.get('/:id', async (req, res) => {
+// Get single tenant (with access control)
+tenantRouter.get('/:id', requireTenantAccess, async (req, res) => {
   try {
     const tenant = await prisma.tenant.findUnique({
       where: { id: req.params.id },
@@ -55,10 +66,45 @@ tenantRouter.get('/:id', async (req, res) => {
   }
 });
 
-// Create tenant
-tenantRouter.post('/', async (req, res) => {
+// Get suggested configuration for new tenant
+tenantRouter.get('/suggest/config', requireRole('ADMIN'), async (req, res) => {
+  try {
+    const proxmoxNode = (req.query.proxmoxNode as string) || 'pve';
+
+    const [networkPrefix, vmIdOffset] = await Promise.all([
+      suggestNetworkPrefix(),
+      suggestVmIdOffset(proxmoxNode),
+    ]);
+
+    res.json({
+      networkPrefix,
+      vmIdOffset,
+      proxmoxNode,
+    });
+  } catch (error) {
+    console.error('Failed to suggest config:', error);
+    res.status(500).json({ error: 'Failed to suggest configuration' });
+  }
+});
+
+// Create tenant (admin only)
+tenantRouter.post('/', requireRole('ADMIN'), async (req, res) => {
   try {
     const data = createTenantSchema.parse(req.body);
+
+    // Validate network prefix and VM ID offset
+    const validation = await validateTenantConfig({
+      networkPrefix: data.networkPrefix,
+      vmIdOffset: data.vmIdOffset,
+      proxmoxNode: data.proxmoxNode,
+    });
+
+    if (!validation.valid) {
+      return res.status(400).json({
+        error: 'Configuration conflict',
+        details: validation.errors,
+      });
+    }
 
     const tenant = await prisma.tenant.create({
       data,
@@ -74,10 +120,38 @@ tenantRouter.post('/', async (req, res) => {
   }
 });
 
-// Update tenant
-tenantRouter.patch('/:id', async (req, res) => {
+// Update tenant (admin only)
+tenantRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
   try {
     const data = createTenantSchema.partial().parse(req.body);
+
+    // Get existing tenant for validation
+    const existingTenant = await prisma.tenant.findUnique({
+      where: { id: req.params.id },
+    });
+
+    if (!existingTenant) {
+      return res.status(404).json({ error: 'Tenant not found' });
+    }
+
+    // Validate if network/VM config is changing
+    if (data.networkPrefix || data.vmIdOffset || data.proxmoxNode) {
+      const validation = await validateTenantConfig(
+        {
+          networkPrefix: data.networkPrefix || existingTenant.networkPrefix,
+          vmIdOffset: data.vmIdOffset || existingTenant.vmIdOffset,
+          proxmoxNode: data.proxmoxNode || existingTenant.proxmoxNode,
+        },
+        req.params.id
+      );
+
+      if (!validation.valid) {
+        return res.status(400).json({
+          error: 'Configuration conflict',
+          details: validation.errors,
+        });
+      }
+    }
 
     const tenant = await prisma.tenant.update({
       where: { id: req.params.id },
@@ -94,8 +168,8 @@ tenantRouter.patch('/:id', async (req, res) => {
   }
 });
 
-// Delete tenant
-tenantRouter.delete('/:id', async (req, res) => {
+// Delete tenant (admin only)
+tenantRouter.delete('/:id', requireRole('ADMIN'), async (req, res) => {
   try {
     await prisma.tenant.update({
       where: { id: req.params.id },

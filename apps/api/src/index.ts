@@ -2,9 +2,12 @@ import express from 'express';
 import cors from 'cors';
 import { config } from 'dotenv';
 import { PrismaClient } from '@prisma/client';
+import { authRouter } from './routes/auth.js';
+import { userRouter } from './routes/users.js';
 import { tenantRouter } from './routes/tenants.js';
 import { jobRouter } from './routes/jobs.js';
 import { healthRouter } from './routes/health.js';
+import { authenticate } from './middleware/auth.js';
 
 config();
 
@@ -20,8 +23,12 @@ app.use(express.json());
 
 // Routes
 app.use('/api/health', healthRouter);
-app.use('/api/tenants', tenantRouter);
-app.use('/api/jobs', jobRouter);
+app.use('/api/auth', authRouter);
+
+// Protected routes
+app.use('/api/users', authenticate, userRouter);
+app.use('/api/tenants', authenticate, tenantRouter);
+app.use('/api/jobs', authenticate, jobRouter);
 
 // Error handler
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
