@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Tenant represents a customer/organization
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+
+  // Secret provider configuration
+  secretProvider     String   @default("bitwarden") // bitwarden, vault, aws, azure, gcp, 1password, doppler
+  secretProjectId    String?  // Provider-specific project/path identifier
+
+  // Provisioning configuration
+  proxmoxNode        String   @default("pve")
+  networkPrefix      String   @default("192.168.100")
+  vmIdOffset         Int      @default(100)
+
+  // Status
+  status    TenantStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  jobs      Job[]
+
+  @@map("tenants")
+}
+
+enum TenantStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+// Job represents a provisioning task
+model Job {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+
+  type      JobType
+  status    JobStatus @default(PENDING)
+
+  // Job input/output
+  input     Json?
+  output    Json?
+  error     String?
+
+  // Timing
+  startedAt   DateTime?
+  completedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  logs      JobLog[]
+
+  @@index([tenantId])
+  @@index([status])
+  @@map("jobs")
+}
+
+enum JobType {
+  PROVISION_FULL       // Full 3-VM deployment
+  PROVISION_DB         // DB VM only
+  PROVISION_WEB        // Web VM only
+  PROVISION_PROXY      // Proxy VM only
+  DESTROY              // Destroy infrastructure
+  UPDATE_SECRETS       // Update secrets
+  BACKUP               // Create backup
+  RESTORE              // Restore from backup
+}
+
+enum JobStatus {
+  PENDING
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+// Job execution logs
+model JobLog {
+  id        String   @id @default(cuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  level     LogLevel @default(INFO)
+  message   String
+  metadata  Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([jobId])
+  @@map("job_logs")
+}
+
+enum LogLevel {
+  DEBUG
+  INFO
+  WARN
+  ERROR
+}
