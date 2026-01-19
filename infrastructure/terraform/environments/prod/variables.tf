@@ -1,11 +1,14 @@
-# Proxmox connection
+# =============================================================================
+# Proxmox Configuration
+# =============================================================================
+
 variable "proxmox_endpoint" {
-  description = "Proxmox API endpoint (e.g., https://proxmox.local:8006)"
+  description = "Proxmox API endpoint"
   type        = string
 }
 
 variable "proxmox_api_token" {
-  description = "Proxmox API token (format: user@realm!tokenid=secret)"
+  description = "Proxmox API token"
   type        = string
   sensitive   = true
 }
@@ -25,29 +28,58 @@ variable "proxmox_ssh_user" {
 variable "proxmox_node" {
   description = "Proxmox node name"
   type        = string
-  default     = "pve"
 }
 
-# Container settings
-variable "ct_id" {
-  description = "Container ID"
+# =============================================================================
+# SSH Configuration
+# =============================================================================
+
+variable "ssh_private_key_path" {
+  description = "Path to SSH private key"
+  type        = string
+  default     = "~/.ssh/id_rsa"
+}
+
+variable "ssh_public_key_path" {
+  description = "Path to SSH public key"
+  type        = string
+  default     = "~/.ssh/id_rsa.pub"
+}
+
+variable "ssh_jump_host" {
+  description = "SSH jump host"
+  type        = string
+  default     = null
+}
+
+variable "ssh_bastion_key_path" {
+  description = "Path to SSH private key for bastion"
+  type        = string
+  default     = null
+}
+
+variable "deploy_user" {
+  description = "Deploy user name"
+  type        = string
+  default     = "deploy"
+}
+
+# =============================================================================
+# VM Configuration
+# =============================================================================
+
+variable "vm_id" {
+  description = "VM ID"
   type        = number
-  default     = 100
+  default     = 115
 }
 
 variable "hostname" {
-  description = "Container hostname"
+  description = "VM hostname"
   type        = string
   default     = "apex-provisioner"
 }
 
-variable "ct_template" {
-  description = "LXC template file ID"
-  type        = string
-  default     = "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst"
-}
-
-# Resources
 variable "cpu_cores" {
   description = "Number of CPU cores"
   type        = number
@@ -57,50 +89,40 @@ variable "cpu_cores" {
 variable "memory_mb" {
   description = "Memory in MB"
   type        = number
-  default     = 1024
+  default     = 2048
 }
 
-variable "swap_mb" {
-  description = "Swap in MB"
-  type        = number
-  default     = 512
-}
-
-variable "disk_size_gb" {
-  description = "Disk size in GB"
-  type        = number
-  default     = 16
-}
-
-variable "storage" {
-  description = "Storage pool"
+variable "disk_size" {
+  description = "Disk size"
   type        = string
-  default     = "local-lvm"
+  default     = "40G"
 }
 
-# Network
+# =============================================================================
+# Network Configuration
+# =============================================================================
+
 variable "network_bridge" {
   description = "Network bridge"
   type        = string
-  default     = "vmbr0"
+  default     = "vmbr1"
 }
 
 variable "ip_address" {
   description = "Static IP with CIDR"
   type        = string
-  default     = "192.168.100.5/24"
+  default     = "192.168.100.15/24"
 }
 
 variable "gateway" {
   description = "Network gateway"
   type        = string
-  default     = "192.168.100.1"
 }
 
 variable "dns_servers" {
   description = "DNS servers"
   type        = list(string)
-  default     = ["8.8.8.8", "8.8.4.4"]
+  default     = ["1.1.1.1", "8.8.8.8"]
 }
 
 variable "domain" {
@@ -109,31 +131,47 @@ variable "domain" {
   default     = "_"
 }
 
-# SSH access
-variable "ssh_public_keys" {
-  description = "SSH public keys"
-  type        = list(string)
-  default     = []
+# =============================================================================
+# Storage Configuration
+# =============================================================================
+
+variable "storage_pool" {
+  description = "Proxmox storage pool"
+  type        = string
+  default     = "local-lvm"
 }
 
-variable "ssh_private_key" {
-  description = "SSH private key for provisioning"
+variable "cloud_init_datastore" {
+  description = "Datastore for cloud-init snippets"
   type        = string
-  sensitive   = true
+  default     = "local"
 }
 
-variable "root_password" {
-  description = "Root password for container"
+variable "cloud_image_datastore" {
+  description = "Datastore for cloud images"
   type        = string
-  sensitive   = true
+  default     = "local"
 }
 
-# Database
-variable "db_password" {
-  description = "PostgreSQL password"
+# =============================================================================
+# OS Configuration
+# =============================================================================
+
+variable "os_type" {
+  description = "Operating system type"
   type        = string
-  sensitive   = true
+  default     = "oracle"
 }
+
+variable "os_version" {
+  description = "Operating system version"
+  type        = string
+  default     = "9"
+}
+
+# =============================================================================
+# Database Configuration (passwords from Infisical)
+# =============================================================================
 
 variable "db_name" {
   description = "PostgreSQL database name"
@@ -147,16 +185,18 @@ variable "db_user" {
   default     = "provisioner"
 }
 
-# Redis
-variable "redis_password" {
-  description = "Redis password"
-  type        = string
-  sensitive   = true
-}
+# =============================================================================
+# Application Configuration
+# =============================================================================
 
-# Terraform repo for tenant provisioning
 variable "terraform_repo_path" {
-  description = "Path to oracle-apex-prod repo"
+  description = "Path to oracle-apex-prod repo on the VM"
   type        = string
   default     = "/opt/oracle-apex-prod"
+}
+
+variable "app_git_repo" {
+  description = "Git repository URL for the application"
+  type        = string
+  default     = ""
 }

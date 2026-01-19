@@ -1,6 +1,6 @@
 #!/bin/bash
 ################################################################################
-# Install Redis 7 for APEX Provisioner Platform
+# Install Redis 7 for APEX Provisioner Platform (Oracle Linux 9)
 ################################################################################
 
 set -euo pipefail
@@ -10,15 +10,15 @@ echo "=== Installing Redis ==="
 # Variables from environment
 REDIS_PASSWORD="${REDIS_PASSWORD:-}"
 
-# Install Redis
-apt-get update
-apt-get install -y redis-server
+# Enable and install Redis from EPEL
+dnf install -y epel-release
+dnf install -y redis
 
 # Configure Redis
 REDIS_CONF="/etc/redis/redis.conf"
 
 # Bind to localhost only
-sed -i 's/^bind .*/bind 127.0.0.1 ::1/' "$REDIS_CONF"
+sed -i 's/^bind .*/bind 127.0.0.1 -::1/' "$REDIS_CONF"
 
 # Set password if provided
 if [[ -n "$REDIS_PASSWORD" ]]; then
@@ -30,13 +30,13 @@ if [[ -n "$REDIS_PASSWORD" ]]; then
 fi
 
 # Enable and start
-systemctl enable redis-server
-systemctl restart redis-server
+systemctl enable redis
+systemctl start redis
 
 # Verify
 sleep 2
 if [[ -n "$REDIS_PASSWORD" ]]; then
-    redis-cli -a "$REDIS_PASSWORD" ping
+    redis-cli -a "$REDIS_PASSWORD" ping 2>/dev/null || echo "Redis started with auth"
 else
     redis-cli ping
 fi

@@ -1,6 +1,6 @@
 #!/bin/bash
 ################################################################################
-# Install PostgreSQL 16 for APEX Provisioner Platform
+# Install PostgreSQL 16 for APEX Provisioner Platform (Oracle Linux 9)
 ################################################################################
 
 set -euo pipefail
@@ -12,19 +12,24 @@ DB_PASSWORD="${DB_PASSWORD:?DB_PASSWORD is required}"
 DB_NAME="${DB_NAME:-apex_provisioner}"
 DB_USER="${DB_USER:-provisioner}"
 
-# Install PostgreSQL
-apt-get update
-apt-get install -y postgresql-16 postgresql-contrib-16
+# Install PostgreSQL 16 module
+dnf module disable -y postgresql 2>/dev/null || true
+dnf install -y https://download.postgresql.org/pub/repos/yum/reporpms/EL-9-x86_64/pgdg-redhat-repo-latest.noarch.rpm || true
+dnf -qy module disable postgresql
+dnf install -y postgresql16-server postgresql16-contrib
+
+# Initialize database
+/usr/pgsql-16/bin/postgresql-16-setup initdb
 
 # Start and enable
-systemctl enable postgresql
-systemctl start postgresql
+systemctl enable postgresql-16
+systemctl start postgresql-16
 
 # Wait for PostgreSQL to be ready
 sleep 5
 
 # Create user and database
-sudo -u postgres psql <<EOF
+sudo -u postgres /usr/pgsql-16/bin/psql <<EOSQL
 -- Create user if not exists
 DO \$\$
 BEGIN
@@ -42,17 +47,17 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${DB_NAME}')\gexec
 
 -- Grant privileges
 GRANT ALL PRIVILEGES ON DATABASE ${DB_NAME} TO ${DB_USER};
-EOF
+EOSQL
 
 # Configure PostgreSQL for local connections with password
-PG_HBA="/etc/postgresql/16/main/pg_hba.conf"
+PG_HBA="/var/lib/pgsql/16/data/pg_hba.conf"
 if ! grep -q "host.*${DB_NAME}.*${DB_USER}" "$PG_HBA"; then
     echo "host    ${DB_NAME}    ${DB_USER}    127.0.0.1/32    scram-sha-256" >> "$PG_HBA"
     echo "host    ${DB_NAME}    ${DB_USER}    ::1/128         scram-sha-256" >> "$PG_HBA"
 fi
 
 # Restart to apply changes
-systemctl restart postgresql
+systemctl restart postgresql-16
 
 echo "=== PostgreSQL installation complete ==="
 echo "Database: ${DB_NAME}"

@@ -1,6 +1,6 @@
 #!/bin/bash
 ################################################################################
-# Install Node.js and PM2 for APEX Provisioner Platform
+# Install Node.js and PM2 for APEX Provisioner Platform (Oracle Linux 9)
 ################################################################################
 
 set -euo pipefail
@@ -12,12 +12,11 @@ NODE_VERSION="${NODE_VERSION:-20}"
 APP_DIR="${APP_DIR:-/opt/apex-provisioner}"
 
 # Install dependencies
-apt-get update
-apt-get install -y curl gnupg git
+dnf install -y curl git
 
 # Install Node.js via NodeSource
-curl -fsSL https://deb.nodesource.com/setup_${NODE_VERSION}.x | bash -
-apt-get install -y nodejs
+curl -fsSL https://rpm.nodesource.com/setup_${NODE_VERSION}.x | bash -
+dnf install -y nodejs
 
 # Verify installation
 node --version
@@ -41,7 +40,7 @@ fi
 chown -R appuser:appuser "$APP_DIR"
 
 # Configure PM2 to start on boot
-pm2 startup systemd -u appuser --hp "$APP_DIR"
+pm2 startup systemd -u appuser --hp "$APP_DIR" 2>/dev/null || true
 
 echo "=== Node.js installation complete ==="
 echo "Node.js: $(node --version)"

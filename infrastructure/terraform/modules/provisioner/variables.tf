@@ -1,12 +1,36 @@
-variable "ct_ip" {
-  description = "Container IP address"
+variable "ssh_host" {
+  description = "VM IP address"
   type        = string
 }
 
-variable "ssh_private_key" {
-  description = "SSH private key for connection"
+variable "ssh_user" {
+  description = "SSH user for VM"
   type        = string
-  sensitive   = true
+  default     = "deploy"
+}
+
+variable "ssh_private_key_path" {
+  description = "Path to SSH private key"
+  type        = string
+}
+
+# Bastion
+variable "bastion_host" {
+  description = "Bastion/jump host IP"
+  type        = string
+  default     = null
+}
+
+variable "bastion_user" {
+  description = "Bastion host user"
+  type        = string
+  default     = "root"
+}
+
+variable "bastion_private_key_path" {
+  description = "Path to bastion SSH private key"
+  type        = string
+  default     = null
 }
 
 # PostgreSQL
@@ -56,14 +80,21 @@ variable "api_port" {
 
 # Nginx
 variable "domain" {
-  description = "Domain for the platform (or IP)"
+  description = "Domain for the platform"
   type        = string
   default     = "_"
 }
 
-# Terraform repo path for provisioning tenant environments
+# Terraform repo path
 variable "terraform_repo_path" {
-  description = "Path to oracle-apex-prod repo for tenant provisioning"
+  description = "Path to oracle-apex-prod repo"
   type        = string
   default     = "/opt/oracle-apex-prod"
+}
+
+# Application source
+variable "app_git_repo" {
+  description = "Git repository URL for the application"
+  type        = string
+  default     = ""
 }

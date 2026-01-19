@@ -1,5 +1,5 @@
 # Provisioner Module
-# Configures the APEX Provisioner Platform CT with all required services
+# Configures the APEX Provisioner Platform VM with all required services
 
 terraform {
   required_providers {
@@ -11,80 +11,114 @@ terraform {
 }
 
 locals {
-  ssh_connection = {
-    type        = "ssh"
-    user        = "root"
-    host        = var.ct_ip
-    private_key = var.ssh_private_key
-    timeout     = "5m"
-  }
+  bastion_key_path = var.bastion_private_key_path != null ? var.bastion_private_key_path : var.ssh_private_key_path
 }
 
-# Copy provisioning scripts
-resource "null_resource" "copy_scripts" {
+# Wait for cloud-init to complete
+resource "null_resource" "wait_for_cloud_init" {
   connection {
-    type        = local.ssh_connection.type
-    user        = local.ssh_connection.user
-    host        = local.ssh_connection.host
-    private_key = local.ssh_connection.private_key
-    timeout     = local.ssh_connection.timeout
-  }
+    type    = "ssh"
+    host    = var.ssh_host
+    user    = var.ssh_user
+    agent   = true
+    timeout = "10m"
 
-  provisioner "file" {
-    source      = "${path.module}/scripts/"
-    destination = "/tmp/provisioner-scripts"
+    bastion_host = var.bastion_host
+    bastion_user = var.bastion_user
   }
 
   provisioner "remote-exec" {
     inline = [
-      "chmod +x /tmp/provisioner-scripts/*.sh"
+      "echo 'Waiting for cloud-init to complete...'",
+      "sudo cloud-init status --wait || true",
+      "echo 'Cloud-init completed'"
+    ]
+  }
+}
+
+# Copy provisioning scripts
+resource "null_resource" "upload_scripts" {
+  depends_on = [null_resource.wait_for_cloud_init]
+
+  connection {
+    type        = "ssh"
+    host        = var.ssh_host
+    user        = var.ssh_user
+    agent       = true
+    timeout     = "5m"
+
+    bastion_host        = var.bastion_host
+    bastion_user        = var.bastion_user
+      }
+
+  provisioner "remote-exec" {
+    inline = [
+      "sudo mkdir -p /opt/install/scripts",
+      "sudo chown -R ${var.ssh_user}:${var.ssh_user} /opt/install"
+    ]
+  }
+
+  provisioner "file" {
+    source      = "${path.module}/scripts/"
+    destination = "/opt/install/scripts"
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "chmod +x /opt/install/scripts/*.sh"
     ]
   }
 }
 
 # Install PostgreSQL
 resource "null_resource" "install_postgresql" {
-  depends_on = [null_resource.copy_scripts]
+  depends_on = [null_resource.upload_scripts]
 
   connection {
-    type        = local.ssh_connection.type
-    user        = local.ssh_connection.user
-    host        = local.ssh_connection.host
-    private_key = local.ssh_connection.private_key
-    timeout     = local.ssh_connection.timeout
-  }
+    type        = "ssh"
+    host        = var.ssh_host
+    user        = var.ssh_user
+    agent       = true
+    timeout     = "10m"
+
+    bastion_host        = var.bastion_host
+    bastion_user        = var.bastion_user
+      }
 
   provisioner "remote-exec" {
     inline = [
       "export DB_PASSWORD='${var.db_password}'",
       "export DB_NAME='${var.db_name}'",
       "export DB_USER='${var.db_user}'",
-      "/tmp/provisioner-scripts/install-postgresql.sh"
+      "sudo -E /opt/install/scripts/install-postgresql.sh"
     ]
   }
 }
 
 # Install Redis
 resource "null_resource" "install_redis" {
-  depends_on = [null_resource.copy_scripts]
+  depends_on = [null_resource.upload_scripts]
 
   connection {
-    type        = local.ssh_connection.type
-    user        = local.ssh_connection.user
-    host        = local.ssh_connection.host
-    private_key = local.ssh_connection.private_key
-    timeout     = local.ssh_connection.timeout
-  }
+    type        = "ssh"
+    host        = var.ssh_host
+    user        = var.ssh_user
+    agent       = true
+    timeout     = "10m"
+
+    bastion_host        = var.bastion_host
+    bastion_user        = var.bastion_user
+      }
 
   provisioner "remote-exec" {
     inline = [
       "export REDIS_PASSWORD='${var.redis_password}'",
-      "/tmp/provisioner-scripts/install-redis.sh"
+      "sudo -E /opt/install/scripts/install-redis.sh"
     ]
   }
 }
 
-# Install Node.js and application
+# Install Node.js
 resource "null_resource" "install_nodejs" {
   depends_on = [
     null_resource.install_postgresql,
@@ -92,18 +126,21 @@ resource "null_resource" "install_nodejs" {
   ]
 
   connection {
-    type        = local.ssh_connection.type
-    user        = local.ssh_connection.user
-    host        = local.ssh_connection.host
-    private_key = local.ssh_connection.private_key
-    timeout     = local.ssh_connection.timeout
-  }
+    type        = "ssh"
+    host        = var.ssh_host
+    user        = var.ssh_user
+    agent       = true
+    timeout     = "10m"
+
+    bastion_host        = var.bastion_host
+    bastion_user        = var.bastion_user
+      }
 
   provisioner "remote-exec" {
     inline = [
       "export APP_DIR='${var.app_dir}'",
       "export NODE_VERSION='${var.node_version}'",
-      "/tmp/provisioner-scripts/install-nodejs.sh"
+      "sudo -E /opt/install/scripts/install-nodejs.sh"
     ]
   }
 }
@@ -113,18 +150,21 @@ resource "null_resource" "install_nginx" {
   depends_on = [null_resource.install_nodejs]
 
   connection {
-    type        = local.ssh_connection.type
-    user        = local.ssh_connection.user
-    host        = local.ssh_connection.host
-    private_key = local.ssh_connection.private_key
-    timeout     = local.ssh_connection.timeout
-  }
+    type        = "ssh"
+    host        = var.ssh_host
+    user        = var.ssh_user
+    agent       = true
+    timeout     = "10m"
+
+    bastion_host        = var.bastion_host
+    bastion_user        = var.bastion_user
+      }
 
   provisioner "remote-exec" {
     inline = [
       "export DOMAIN='${var.domain}'",
       "export API_PORT='${var.api_port}'",
-      "/tmp/provisioner-scripts/install-nginx.sh"
+      "sudo -E /opt/install/scripts/install-nginx.sh"
     ]
   }
 }
@@ -134,12 +174,15 @@ resource "null_resource" "deploy_app" {
   depends_on = [null_resource.install_nginx]
 
   connection {
-    type        = local.ssh_connection.type
-    user        = local.ssh_connection.user
-    host        = local.ssh_connection.host
-    private_key = local.ssh_connection.private_key
-    timeout     = local.ssh_connection.timeout
-  }
+    type        = "ssh"
+    host        = var.ssh_host
+    user        = var.ssh_user
+    agent       = true
+    timeout     = "15m"
+
+    bastion_host        = var.bastion_host
+    bastion_user        = var.bastion_user
+      }
 
   provisioner "remote-exec" {
     inline = [
@@ -150,26 +193,8 @@ resource "null_resource" "deploy_app" {
       "export REDIS_PASSWORD='${var.redis_password}'",
       "export API_PORT='${var.api_port}'",
       "export TERRAFORM_REPO_PATH='${var.terraform_repo_path}'",
-      "/tmp/provisioner-scripts/deploy-app.sh"
-    ]
-  }
-}
-
-# Cleanup
-resource "null_resource" "cleanup" {
-  depends_on = [null_resource.deploy_app]
-
-  connection {
-    type        = local.ssh_connection.type
-    user        = local.ssh_connection.user
-    host        = local.ssh_connection.host
-    private_key = local.ssh_connection.private_key
-    timeout     = local.ssh_connection.timeout
-  }
-
-  provisioner "remote-exec" {
-    inline = [
-      "rm -rf /tmp/provisioner-scripts"
+      "export APP_GIT_REPO='${var.app_git_repo}'",
+      "sudo -E /opt/install/scripts/deploy-app.sh"
     ]
   }
 }

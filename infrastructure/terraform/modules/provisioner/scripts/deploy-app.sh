@@ -1,6 +1,6 @@
 #!/bin/bash
 ################################################################################
-# Deploy APEX Provisioner Platform Application
+# Deploy APEX Provisioner Platform Application (Oracle Linux 9)
 ################################################################################
 
 set -euo pipefail
@@ -15,6 +15,7 @@ DB_USER="${DB_USER:-provisioner}"
 REDIS_PASSWORD="${REDIS_PASSWORD:-}"
 API_PORT="${API_PORT:-3001}"
 TERRAFORM_REPO_PATH="${TERRAFORM_REPO_PATH:-/opt/oracle-apex-prod}"
+APP_GIT_REPO="${APP_GIT_REPO:-}"
 
 # Build connection strings
 DATABASE_URL="postgresql://${DB_USER}:${DB_PASSWORD}@localhost:5432/${DB_NAME}"
@@ -24,8 +25,15 @@ else
     REDIS_URL="redis://localhost:6379"
 fi
 
+# Clone application if git repo provided and not already present
+if [[ -n "$APP_GIT_REPO" ]] && [[ ! -f "${APP_DIR}/package.json" ]]; then
+    echo "Cloning application from ${APP_GIT_REPO}..."
+    git clone "$APP_GIT_REPO" "$APP_DIR"
+fi
+
 # Create .env file
-cat > "${APP_DIR}/.env" << EOF
+mkdir -p "$APP_DIR"
+cat > "${APP_DIR}/.env" << ENVEOF
 # Database
 DATABASE_URL="${DATABASE_URL}"
 
@@ -41,13 +49,13 @@ TERRAFORM_REPO_PATH=${TERRAFORM_REPO_PATH}
 
 # Environment
 NODE_ENV=production
-EOF
+ENVEOF
 
 # Set ownership
-chown appuser:appuser "${APP_DIR}/.env"
+chown appuser:appuser "${APP_DIR}/.env" 2>/dev/null || true
 chmod 600 "${APP_DIR}/.env"
 
-# Check if app source exists (should be deployed separately or via git)
+# Check if app source exists
 if [[ ! -f "${APP_DIR}/package.json" ]]; then
     echo "Application source not found at ${APP_DIR}"
     echo "Please deploy the application source first"
@@ -55,6 +63,9 @@ if [[ ! -f "${APP_DIR}/package.json" ]]; then
     echo "  git clone <repo-url> ${APP_DIR}"
     exit 0
 fi
+
+# Set ownership of app directory
+chown -R appuser:appuser "$APP_DIR"
 
 # Install dependencies and build
 cd "$APP_DIR"
@@ -67,7 +78,7 @@ sudo -u appuser pnpm db:generate
 sudo -u appuser pnpm db:push
 
 # Create PM2 ecosystem file
-cat > "${APP_DIR}/ecosystem.config.js" << 'EOF'
+cat > "${APP_DIR}/ecosystem.config.js" << 'PMEOF'
 module.exports = {
   apps: [
     {
@@ -84,7 +95,7 @@ module.exports = {
     }
   ]
 };
-EOF
+PMEOF
 
 chown appuser:appuser "${APP_DIR}/ecosystem.config.js"
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 ################################################################################
-# Install Nginx as reverse proxy for APEX Provisioner Platform
+# Install Nginx as reverse proxy for APEX Provisioner Platform (Oracle Linux 9)
 ################################################################################
 
 set -euo pipefail
@@ -12,11 +12,10 @@ DOMAIN="${DOMAIN:-_}"
 API_PORT="${API_PORT:-3001}"
 
 # Install Nginx
-apt-get update
-apt-get install -y nginx
+dnf install -y nginx
 
 # Create Nginx configuration
-cat > /etc/nginx/sites-available/apex-provisioner << EOF
+cat > /etc/nginx/conf.d/apex-provisioner.conf << EOF
 server {
     listen 80;
     server_name ${DOMAIN};
@@ -54,15 +53,18 @@ server {
 }
 EOF
 
-# Enable site
-ln -sf /etc/nginx/sites-available/apex-provisioner /etc/nginx/sites-enabled/
-rm -f /etc/nginx/sites-enabled/default
-
 # Test configuration
 nginx -t
 
+# Configure SELinux for Nginx proxy
+setsebool -P httpd_can_network_connect 1 2>/dev/null || true
+
+# Open firewall
+firewall-cmd --permanent --add-service=http 2>/dev/null || true
+firewall-cmd --reload 2>/dev/null || true
+
 # Enable and restart
 systemctl enable nginx
-systemctl restart nginx
+systemctl start nginx
 
 echo "=== Nginx installation complete ==="
