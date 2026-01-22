@@ -73,6 +73,9 @@ locals {
   # Secrets from Infisical (apex-provisioner-platform project)
   db_password    = data.infisical_secrets.apex_provisioner.secrets["db-password"].value
   redis_password = data.infisical_secrets.apex_provisioner.secrets["redis-password"].value
+  # Deploy key is stored base64 encoded in Infisical to preserve newlines
+  git_deploy_key_b64 = try(data.infisical_secrets.apex_provisioner.secrets["git-deploy-key-b64"].value, "")
+  git_deploy_key     = local.git_deploy_key_b64 != "" ? base64decode(local.git_deploy_key_b64) : ""
 }
 
 # Proxmox provider configuration
@@ -172,6 +175,7 @@ module "provisioner" {
   domain              = var.domain
   terraform_repo_path = var.terraform_repo_path
   app_git_repo        = var.app_git_repo
+  git_deploy_key      = local.git_deploy_key
 }
 
 # =============================================================================

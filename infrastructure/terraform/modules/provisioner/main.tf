@@ -169,9 +169,56 @@ resource "null_resource" "install_nginx" {
   }
 }
 
+# Upload deploy key if provided
+resource "null_resource" "upload_deploy_key" {
+  count      = var.git_deploy_key != "" ? 1 : 0
+  depends_on = [null_resource.install_nginx]
+
+  connection {
+    type    = "ssh"
+    host    = var.ssh_host
+    user    = var.ssh_user
+    agent   = true
+    timeout = "5m"
+
+    bastion_host = var.bastion_host
+    bastion_user = var.bastion_user
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "sudo mkdir -p /root/.ssh",
+      "sudo chmod 700 /root/.ssh"
+    ]
+  }
+
+  provisioner "file" {
+    content     = var.git_deploy_key
+    destination = "/tmp/deploy_key"
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "sudo mv /tmp/deploy_key /root/.ssh/deploy_key",
+      "sudo chmod 600 /root/.ssh/deploy_key",
+      "sudo tee /root/.ssh/config > /dev/null << 'EOF'",
+      "Host gitlab.com",
+      "    HostName gitlab.com",
+      "    User git",
+      "    IdentityFile /root/.ssh/deploy_key",
+      "    StrictHostKeyChecking no",
+      "EOF",
+      "sudo chmod 600 /root/.ssh/config"
+    ]
+  }
+}
+
 # Deploy application
 resource "null_resource" "deploy_app" {
-  depends_on = [null_resource.install_nginx]
+  depends_on = [
+    null_resource.install_nginx,
+    null_resource.upload_deploy_key
+  ]
 
   connection {
     type        = "ssh"
@@ -194,7 +241,43 @@ resource "null_resource" "deploy_app" {
       "export API_PORT='${var.api_port}'",
       "export TERRAFORM_REPO_PATH='${var.terraform_repo_path}'",
       "export APP_GIT_REPO='${var.app_git_repo}'",
+      "export INFISICAL_SITE_URL='${var.infisical_site_url}'",
+      "export INFISICAL_CLIENT_ID='${var.infisical_client_id}'",
+      "export INFISICAL_CLIENT_SECRET='${var.infisical_client_secret}'",
+      "export PROXMOX_ENDPOINT='${var.proxmox_endpoint}'",
+      "export PROXMOX_API_TOKEN='${var.proxmox_api_token}'",
+      "export PROXMOX_SSH_USER='${var.proxmox_ssh_user}'",
+      "export CLOUDFLARE_TUNNEL_TOKEN='${var.cloudflare_tunnel_token}'",
       "sudo -E /opt/install/scripts/deploy-app.sh"
+    ]
+  }
+}
+
+# Install and configure Cloudflare tunnel
+resource "null_resource" "install_cloudflared" {
+  count      = var.cloudflare_tunnel_token != "" ? 1 : 0
+  depends_on = [null_resource.deploy_app]
+
+  connection {
+    type    = "ssh"
+    host    = var.ssh_host
+    user    = var.ssh_user
+    agent   = true
+    timeout = "10m"
+
+    bastion_host = var.bastion_host
+    bastion_user = var.bastion_user
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "echo 'Installing Cloudflare Tunnel...'",
+      "curl -L --output /tmp/cloudflared.rpm https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-x86_64.rpm",
+      "sudo rpm -i /tmp/cloudflared.rpm || true",
+      "sudo mkdir -p /etc/cloudflared",
+      "sudo cloudflared service install '${var.cloudflare_tunnel_token}'",
+      "sudo systemctl enable --now cloudflared",
+      "echo 'Cloudflare Tunnel installed and running'"
     ]
   }
 }

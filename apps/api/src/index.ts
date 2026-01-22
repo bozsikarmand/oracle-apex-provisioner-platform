@@ -11,6 +11,9 @@ import { eventsRouter } from './routes/events.js';
 import { auditRouter } from './routes/audit.js';
 import { resourceRouter } from './routes/resources.js';
 import { backupRouter } from './routes/backup.js';
+import { apexRouter } from './routes/apex.js';
+import { setupRouter } from './routes/setup.js';
+import { proxmoxRouter } from './routes/proxmox.js';
 import { authenticate } from './middleware/auth.js';
 import { initializeEmail } from './services/email.js';
 import { apiRateLimit, authRateLimit } from './middleware/rateLimit.js';
@@ -34,6 +37,7 @@ app.use(requestLogger);
 
 // Routes
 app.use('/api/health', healthRouter);
+app.use('/api/setup', apiRateLimit, setupRouter); // Setup - mostly public, no auth required
 app.use('/api/auth', authRateLimit, authRouter);
 
 // Protected routes (with rate limiting)
@@ -44,6 +48,8 @@ app.use('/api/events', authenticate, eventsRouter); // SSE - no rate limit
 app.use('/api/audit', authenticate, apiRateLimit, auditRouter);
 app.use('/api/resources', authenticate, apiRateLimit, resourceRouter);
 app.use('/api/backup', authenticate, backupRouter);
+app.use('/api/apex', authenticate, apiRateLimit, apexRouter);
+app.use('/api/proxmox', authenticate, apiRateLimit, proxmoxRouter);
 
 // Error handler
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

@@ -14,7 +14,7 @@ model Tenant {
   email     String   @unique
 
   // Secret provider configuration
-  secretProvider     String   @default("bitwarden") // bitwarden, vault, aws, azure, gcp, 1password, doppler
+  secretProvider     String   @default("bitwarden") // bitwarden, vault, aws, azure, gcp, 1password, doppler, infisical
   secretProjectId    String?  // Provider-specific project/path identifier
 
   // Provisioning configuration
@@ -28,9 +28,10 @@ model Tenant {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  jobs      Job[]
-  users     User[]
-  resources Resource[]
+  jobs           Job[]
+  users          User[]
+  resources      Resource[]
+  apexDeployment ApexDeployment?
 
   @@map("tenants")
 }
@@ -79,6 +80,12 @@ enum JobType {
   UPDATE_SECRETS       // Update secrets
   BACKUP               // Create backup
   RESTORE              // Restore from backup
+  // APEX-specific deployment jobs
+  APEX_DEPLOY_FULL     // Full APEX stack (DB + Web + Proxy)
+  APEX_DEPLOY_DB       // APEX DB only (Oracle + APEX)
+  APEX_DEPLOY_WEB      // APEX Web only (Tomcat + ORDS)
+  APEX_CONFIGURE       // Configure existing components
+  APEX_DESTROY         // Destroy APEX infrastructure
 }
 
 enum JobStatus {
@@ -217,6 +224,12 @@ enum AuditAction {
   USER_CREATED
   USER_UPDATED
   USER_DELETED
+
+  // Setup wizard
+  SETUP_STARTED
+  SETUP_COMPLETED
+  SETUP_STEP_COMPLETED
+  CONFIG_UPDATED
 }
 
 // Resource inventory for tracking provisioned VMs
@@ -267,4 +280,188 @@ enum ResourceStatus {
   ERROR       // Error state
   DESTROYING  // Being destroyed
   DESTROYED   // Destroyed
+}
+
+// ============================================
+// APEX Deployment Models
+// ============================================
+
+enum ApexArchitecture {
+  SINGLE_VM    // All-in-one: DB + ORDS + Proxy on single VM (future)
+  MULTI_VM     // Separated: Dedicated VMs for DB, Web, Proxy (default)
+}
+
+enum OrdsServerType {
+  STANDALONE   // Java standalone ORDS (future)
+  TOMCAT       // ORDS WAR deployed in Tomcat 9 (default)
+}
+
+enum OracleVersion {
+  ORACLE_19C
+  ORACLE_21C
+  ORACLE_23AI
+  ORACLE_26AI  // Default in oracle-apex-prod
+}
+
+enum ComponentSource {
+  NEW          // Provision new infrastructure
+  EXISTING     // Use existing infrastructure (external)
+  EXISTING_VM  // Use existing Proxmox VM
+}
+
+enum DeploymentStatus {
+  PENDING
+  CONFIGURING
+  DEPLOYING
+  RUNNING
+  ERROR
+  DESTROYED
+}
+
+// APEX Deployment Configuration
+model ApexDeployment {
+  id              String   @id @default(cuid())
+  tenantId        String   @unique
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+
+  // Architecture
+  architecture    ApexArchitecture @default(MULTI_VM)
+  ordsServerType  OrdsServerType   @default(TOMCAT)
+
+  // Versions
+  oracleVersion   OracleVersion    @default(ORACLE_26AI)
+  oracleEdition   String           @default("free")  // free, xe
+  apexVersion     String           @default("24.2")
+  ordsVersion     String           @default("25.1")
+  tomcatVersion   String           @default("9.0.113")
+
+  // Component sources
+  dbSource        ComponentSource  @default(NEW)
+  webSource       ComponentSource  @default(NEW)
+  proxySource     ComponentSource  @default(NEW)
+
+  // Network
+  privateNetworkBridge  String     @default("vmbr1")
+  privateNetworkSubnet  String     @default("192.168.100.0/24")
+  vmNamePrefix          String     @default("apex-prod")
+
+  // Domain and public access
+  domain              String?
+  useCloudflare       Boolean      @default(true)
+  enableLandingPage   Boolean      @default(false)
+  warpAccessEnabled   Boolean      @default(false)
+
+  // APEX workspace
+  workspaceName   String?          // If set, creates workspace
+  adminEmail      String?
+
+  // Optional custom schemas
+  enableLibSchema      Boolean     @default(false)
+  enablePortfolioApi   Boolean     @default(false)
+
+  // Status
+  status          DeploymentStatus @default(PENDING)
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  dbConfig        ApexDbConfig?
+  webConfig       ApexWebConfig?
+  proxyConfig     ApexProxyConfig?
+
+  @@map("apex_deployments")
+}
+
+// Database Component Configuration
+model ApexDbConfig {
+  id              String   @id @default(cuid())
+  deploymentId    String   @unique
+  deployment      ApexDeployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+
+  // For NEW database
+  vmCores         Int      @default(4)
+  vmMemoryMb      Int      @default(16384)
+  vmDiskGb        Int      @default(50)
+  vmDataDiskGb    Int      @default(100)
+  ipAddress       String?  // e.g., 192.168.100.30
+
+  // For EXISTING database
+  hostname        String?
+  port            Int?     @default(1521)
+  serviceName     String?  // e.g., FREEPDB1
+
+  // For EXISTING_VM - use existing Proxmox VM
+  existingVmId    Int?     // Proxmox VM ID
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("apex_db_configs")
+}
+
+// Web/ORDS Component Configuration
+model ApexWebConfig {
+  id              String   @id @default(cuid())
+  deploymentId    String   @unique
+  deployment      ApexDeployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+
+  // For NEW web server
+  vmCores         Int      @default(2)
+  vmMemoryMb      Int      @default(4096)
+  vmDiskGb        Int      @default(30)
+  ipAddress       String?  // e.g., 192.168.100.20
+
+  // For EXISTING web server
+  ordsEndpoint    String?  // e.g., http://existing-web:8080/ords
+
+  // For EXISTING_VM - use existing Proxmox VM
+  existingVmId    Int?     // Proxmox VM ID
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("apex_web_configs")
+}
+
+// Proxy Component Configuration
+model ApexProxyConfig {
+  id              String   @id @default(cuid())
+  deploymentId    String   @unique
+  deployment      ApexDeployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+
+  // For NEW proxy
+  vmCores         Int      @default(1)
+  vmMemoryMb      Int      @default(1024)
+  vmDiskGb        Int      @default(20)
+  ipAddress       String?  // e.g., 192.168.100.10
+
+  // For EXISTING proxy - use shared proxy
+  useSharedProxy  Boolean  @default(false)
+  sharedProxyIp   String?
+
+  // For EXISTING_VM - use existing Proxmox VM
+  existingVmId    Int?     // Proxmox VM ID
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("apex_proxy_configs")
+}
+
+// ============================================
+// System Configuration
+// ============================================
+
+// System-wide configuration stored in database
+model SystemConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String   // JSON-encoded value
+  encrypted Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("system_config")
 }

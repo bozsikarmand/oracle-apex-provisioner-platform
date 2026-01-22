@@ -204,10 +204,22 @@ variable "cloud_init_datastore" {
   default     = "local"
 }
 
+variable "cloud_init_file_id" {
+  description = "Pre-existing cloud-init snippet file ID (e.g., local:snippets/vm-cloud-init.yaml). If set, skips uploading."
+  type        = string
+  default     = null
+}
+
 variable "cloud_image_datastore" {
   description = "Datastore for cloud images"
   type        = string
   default     = "local"
+}
+
+variable "cloud_image_file_id" {
+  description = "Pre-existing cloud image file ID (e.g., local:iso/image.img). If set, skips downloading."
+  type        = string
+  default     = null
 }
 
 # QEMU Agent

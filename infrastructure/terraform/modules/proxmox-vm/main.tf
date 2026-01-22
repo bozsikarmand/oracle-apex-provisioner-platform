@@ -8,8 +8,8 @@ terraform {
 }
 
 locals {
-  # Determine cloud image URL based on OS type and version
-  cloud_image_url = var.clone_template == null ? var.cloud_image_urls[var.os_type][var.os_version] : null
+  # Determine cloud image URL based on OS type and version (only if not using pre-existing file)
+  cloud_image_url = var.clone_template == null && var.cloud_image_file_id == null ? var.cloud_image_urls[var.os_type][var.os_version] : null
 
   # Generate filename from URL - change .qcow2 to .img for Proxmox compatibility
   cloud_image_filename = local.cloud_image_url != null ? replace(basename(local.cloud_image_url), ".qcow2", ".img") : null
@@ -19,11 +19,21 @@ locals {
 
   # Cloud-init snippet filename
   cloud_init_user_data_filename = var.cloud_init_user_data != null ? "${var.vm_name}-cloud-init.yaml" : null
+
+  # Determine which cloud image file to use (pre-existing or downloaded)
+  cloud_image_id = var.cloud_image_file_id != null ? var.cloud_image_file_id : (
+    length(proxmox_virtual_environment_download_file.cloud_image) > 0 ? proxmox_virtual_environment_download_file.cloud_image[0].id : null
+  )
+
+  # Determine which cloud-init file to use (pre-existing or uploaded)
+  cloud_init_id = var.cloud_init_file_id != null ? var.cloud_init_file_id : (
+    length(proxmox_virtual_environment_file.cloud_init_user_data) > 0 ? proxmox_virtual_environment_file.cloud_init_user_data[0].id : null
+  )
 }
 
-# Download cloud image if not using template
+# Download cloud image if not using template or pre-existing file
 resource "proxmox_virtual_environment_download_file" "cloud_image" {
-  count = var.clone_template == null ? 1 : 0
+  count = var.clone_template == null && var.cloud_image_file_id == null ? 1 : 0
 
   content_type = "iso"
   datastore_id = var.cloud_image_datastore
@@ -37,9 +47,9 @@ resource "proxmox_virtual_environment_download_file" "cloud_image" {
   decompression_algorithm = null
 }
 
-# Upload cloud-init user data as snippet
+# Upload cloud-init user data as snippet (skip if using pre-existing file)
 resource "proxmox_virtual_environment_file" "cloud_init_user_data" {
-  count = var.cloud_init_user_data != null ? 1 : 0
+  count = var.cloud_init_user_data != null && var.cloud_init_file_id == null ? 1 : 0
 
   content_type = "snippets"
   datastore_id = var.cloud_init_datastore
@@ -103,8 +113,8 @@ resource "proxmox_virtual_environment_vm" "vm" {
     discard      = var.disk_discard ? "on" : "ignore"
     iothread     = var.disk_iothread
 
-    # Use cloud image if not cloning
-    file_id = var.clone_template == null ? proxmox_virtual_environment_download_file.cloud_image[0].id : null
+    # Use cloud image if not cloning (either pre-existing or downloaded)
+    file_id = var.clone_template == null ? local.cloud_image_id : null
   }
 
   # Network
@@ -139,7 +149,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
       domain  = var.search_domain != "" ? var.search_domain : null
     }
 
-    user_data_file_id = var.cloud_init_user_data != null ? proxmox_virtual_environment_file.cloud_init_user_data[0].id : null
+    user_data_file_id = local.cloud_init_id
   }
 
   # QEMU agent

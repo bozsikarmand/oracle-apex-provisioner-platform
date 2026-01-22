@@ -98,3 +98,59 @@ variable "app_git_repo" {
   type        = string
   default     = ""
 }
+
+variable "git_deploy_key" {
+  description = "SSH private key for cloning private git repositories"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+# Infisical configuration
+variable "infisical_site_url" {
+  description = "Infisical server URL"
+  type        = string
+  default     = ""
+}
+
+variable "infisical_client_id" {
+  description = "Infisical Machine Identity client ID"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "infisical_client_secret" {
+  description = "Infisical Machine Identity client secret"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+# Proxmox configuration
+variable "proxmox_endpoint" {
+  description = "Proxmox API endpoint"
+  type        = string
+  default     = ""
+}
+
+variable "proxmox_api_token" {
+  description = "Proxmox API token"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "proxmox_ssh_user" {
+  description = "SSH user for Proxmox provisioning"
+  type        = string
+  default     = "root"
+}
+
+# Cloudflare tunnel
+variable "cloudflare_tunnel_token" {
+  description = "Cloudflare tunnel token for exposing the service"
+  type        = string
+  sensitive   = true
+  default     = ""
+}

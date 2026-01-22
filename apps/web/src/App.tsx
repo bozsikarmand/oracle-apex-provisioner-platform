@@ -1,6 +1,8 @@
 import { Routes, Route, Link, Navigate } from 'react-router-dom';
-import { Home, Users, Briefcase, Settings as SettingsIcon, Server, LogOut, UserCircle, UserCog, FileText, Activity } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Home, Users, Briefcase, Settings as SettingsIcon, Server, LogOut, UserCircle, UserCog, FileText, Activity, Rocket, Loader2 } from 'lucide-react';
 import { useAuth } from './lib/auth';
+import { api } from './lib/api';
 import Dashboard from './pages/Dashboard';
 import Tenants from './pages/Tenants';
 import Jobs from './pages/Jobs';
@@ -9,19 +11,51 @@ import Resources from './pages/Resources';
 import UsersPage from './pages/Users';
 import AuditLog from './pages/AuditLog';
 import Monitoring from './pages/Monitoring';
+import ApexDeployment from './pages/ApexDeployment';
 import Login from './pages/Login';
+import Setup from './pages/Setup';
+
+interface SetupStatus {
+  isComplete: boolean;
+}
 
 function App() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
 
-  if (isLoading) {
+  // Check setup status
+  const { data: setupStatus, isLoading: setupLoading } = useQuery<SetupStatus>({
+    queryKey: ['setup-status'],
+    queryFn: async () => {
+      const response = await api.get<SetupStatus>('/setup/status');
+      return response;
+    },
+    retry: false,
+    staleTime: 60000, // 1 minute
+  });
+
+  // Show loading while checking setup and auth
+  if (authLoading || setupLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-100">
-        <div className="text-gray-500">Loading...</div>
+        <div className="flex items-center gap-3 text-gray-500">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          <span>Loading...</span>
+        </div>
       </div>
     );
   }
 
+  // Show setup wizard if setup is not complete
+  if (setupStatus && !setupStatus.isComplete) {
+    return (
+      <Routes>
+        <Route path="/setup" element={<Setup />} />
+        <Route path="*" element={<Navigate to="/setup" replace />} />
+      </Routes>
+    );
+  }
+
+  // Show login if not authenticated
   if (!isAuthenticated) {
     return (
       <Routes>
@@ -41,6 +75,7 @@ function App() {
         <nav className="mt-4 flex-1">
           <NavLink to="/" icon={<Home size={20} />} label="Dashboard" />
           <NavLink to="/tenants" icon={<Users size={20} />} label="Tenants" />
+          <NavLink to="/apex" icon={<Rocket size={20} />} label="APEX Deploy" />
           <NavLink to="/jobs" icon={<Briefcase size={20} />} label="Jobs" />
           <NavLink to="/resources" icon={<Server size={20} />} label="Resources" />
           <NavLink to="/users" icon={<UserCog size={20} />} label="Users" />
@@ -56,6 +91,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/tenants" element={<Tenants />} />
+          <Route path="/apex" element={<ApexDeployment />} />
           <Route path="/jobs" element={<Jobs />} />
           <Route path="/resources" element={<Resources />} />
           <Route path="/users" element={<UsersPage />} />

@@ -17,6 +17,19 @@ API_PORT="${API_PORT:-3001}"
 TERRAFORM_REPO_PATH="${TERRAFORM_REPO_PATH:-/opt/oracle-apex-prod}"
 APP_GIT_REPO="${APP_GIT_REPO:-}"
 
+# Infisical configuration (for runtime secret management)
+INFISICAL_SITE_URL="${INFISICAL_SITE_URL:-}"
+INFISICAL_CLIENT_ID="${INFISICAL_CLIENT_ID:-}"
+INFISICAL_CLIENT_SECRET="${INFISICAL_CLIENT_SECRET:-}"
+
+# Proxmox configuration
+PROXMOX_ENDPOINT="${PROXMOX_ENDPOINT:-}"
+PROXMOX_API_TOKEN="${PROXMOX_API_TOKEN:-}"
+PROXMOX_SSH_USER="${PROXMOX_SSH_USER:-root}"
+
+# Cloudflare tunnel
+CLOUDFLARE_TUNNEL_TOKEN="${CLOUDFLARE_TUNNEL_TOKEN:-}"
+
 # Build connection strings
 DATABASE_URL="postgresql://${DB_USER}:${DB_PASSWORD}@localhost:5432/${DB_NAME}"
 if [[ -n "$REDIS_PASSWORD" ]]; then
@@ -24,6 +37,8 @@ if [[ -n "$REDIS_PASSWORD" ]]; then
 else
     REDIS_URL="redis://localhost:6379"
 fi
+
+# Deploy key is uploaded separately by Terraform file provisioner to /root/.ssh/deploy_key
 
 # Clone application if git repo provided and not already present
 if [[ -n "$APP_GIT_REPO" ]] && [[ ! -f "${APP_DIR}/package.json" ]]; then
@@ -44,11 +59,25 @@ REDIS_URL="${REDIS_URL}"
 API_PORT=${API_PORT}
 API_HOST=127.0.0.1
 
-# Provisioning
+# Provisioning - Terraform/OpenTofu
 TERRAFORM_REPO_PATH=${TERRAFORM_REPO_PATH}
+TERRAFORM_WORK_DIR=/tmp/apex-provisioner
+
+# Proxmox connection
+PROXMOX_ENDPOINT=${PROXMOX_ENDPOINT}
+PROXMOX_API_TOKEN=${PROXMOX_API_TOKEN}
+PROXMOX_SSH_USER=${PROXMOX_SSH_USER}
+
+# Secret Provider: Infisical
+INFISICAL_SITE_URL=${INFISICAL_SITE_URL}
+INFISICAL_CLIENT_ID=${INFISICAL_CLIENT_ID}
+INFISICAL_CLIENT_SECRET=${INFISICAL_CLIENT_SECRET}
 
 # Environment
 NODE_ENV=production
+
+# Config encryption (auto-generated if not set)
+CONFIG_ENCRYPTION_KEY=$(openssl rand -hex 32)
 ENVEOF
 
 # Set ownership

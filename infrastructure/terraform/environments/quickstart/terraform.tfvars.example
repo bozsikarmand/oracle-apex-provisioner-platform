@@ -1,0 +1,41 @@
+# ============================================
+# APEX Provisioner Platform - Quickstart
+# ============================================
+# Copy this file to terraform.tfvars and fill in your values
+# ============================================
+
+# Proxmox Configuration
+proxmox_endpoint  = "https://192.168.1.100:8006"
+proxmox_api_token = "user@pam!tokenname=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+target_node       = "pve"
+
+# VM Configuration
+vm_name   = "apex-provisioner"
+vm_id     = 0  # 0 = auto-assign
+cpu_cores = 2
+memory_mb = 4096
+disk_size = "40G"
+
+# SSH Keys
+ssh_public_key_path  = "~/.ssh/id_rsa.pub"
+ssh_private_key_path = "~/.ssh/id_rsa"
+
+# Database (generate a secure password)
+db_password = "your-secure-database-password"
+db_name     = "apex_provisioner"
+db_user     = "provisioner"
+
+# Redis (optional - leave empty for no authentication)
+redis_password = ""
+
+# Application
+app_git_repo = "https://github.com/user/apex-provisioner-platform.git"
+# git_deploy_key = "-----BEGIN OPENSSH PRIVATE KEY-----\n..."  # For private repos
+
+# Domain (use _ for no domain/localhost)
+domain = "_"
+
+# Optional: Bastion host for accessing VMs on private network
+# bastion_host = "192.168.1.1"
+# bastion_user = "root"
+# bastion_private_key_path = "~/.ssh/id_rsa"

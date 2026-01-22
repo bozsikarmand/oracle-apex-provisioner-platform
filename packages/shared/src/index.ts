@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+// Re-export APEX deployment schemas
+export * from './apex.js';
+
 // Tenant schemas
 export const TenantStatusEnum = z.enum(['PENDING', 'ACTIVE', 'SUSPENDED', 'DELETED']);
 export type TenantStatus = z.infer<typeof TenantStatusEnum>;
@@ -12,6 +15,7 @@ export const SecretProviderEnum = z.enum([
   'gcp',
   '1password',
   'doppler',
+  'infisical',
 ]);
 export type SecretProvider = z.infer<typeof SecretProviderEnum>;
 
@@ -44,6 +48,12 @@ export const JobTypeEnum = z.enum([
   'UPDATE_SECRETS',
   'BACKUP',
   'RESTORE',
+  // APEX-specific deployment jobs
+  'APEX_DEPLOY_FULL',
+  'APEX_DEPLOY_DB',
+  'APEX_DEPLOY_WEB',
+  'APEX_CONFIGURE',
+  'APEX_DESTROY',
 ]);
 export type JobType = z.infer<typeof JobTypeEnum>;
 
