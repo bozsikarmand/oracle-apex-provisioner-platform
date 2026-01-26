@@ -1,3 +1,8 @@
+variable "vm_id" {
+  description = "VM ID for triggering reprovisioning when VM is recreated"
+  type        = string
+}
+
 variable "ssh_host" {
   description = "VM IP address"
   type        = string

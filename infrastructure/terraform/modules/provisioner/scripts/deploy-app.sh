@@ -5,6 +5,16 @@
 
 set -euo pipefail
 
+# Log to file for debugging
+exec > >(tee -a /var/log/deploy-app.log) 2>&1
+echo "=== Deploy started at $(date) ==="
+echo "Environment check:"
+echo "  APP_DIR=${APP_DIR:-not set}"
+echo "  DB_PASSWORD=${DB_PASSWORD:+[SET]}"
+echo "  DB_NAME=${DB_NAME:-not set}"
+echo "  DB_USER=${DB_USER:-not set}"
+echo "  APP_GIT_REPO=${APP_GIT_REPO:-not set}"
+
 echo "=== Deploying Application ==="
 
 # Variables from environment
@@ -102,7 +112,7 @@ sudo -u appuser HOME="$APP_DIR" pnpm install --frozen-lockfile
 
 # Generate Prisma client BEFORE building (required for TypeScript compilation)
 cd "${APP_DIR}/apps/api"
-sudo -u appuser HOME="$APP_DIR" pnpm db:generate
+sudo -u appuser HOME="$APP_DIR" DATABASE_URL="$DATABASE_URL" pnpm db:generate
 
 # Build all packages
 cd "$APP_DIR"
@@ -110,7 +120,10 @@ sudo -u appuser HOME="$APP_DIR" pnpm build
 
 # Push database schema
 cd "${APP_DIR}/apps/api"
-sudo -u appuser HOME="$APP_DIR" pnpm db:push
+sudo -u appuser HOME="$APP_DIR" DATABASE_URL="$DATABASE_URL" pnpm db:push
+
+# Create symlink so dotenv can find .env from apps/api directory
+ln -sf "${APP_DIR}/.env" "${APP_DIR}/apps/api/.env"
 
 # Create PM2 ecosystem file
 cat > "${APP_DIR}/ecosystem.config.js" << 'PMEOF'

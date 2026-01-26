@@ -19,6 +19,10 @@ locals {
 
 # Wait for cloud-init to complete
 resource "null_resource" "wait_for_cloud_init" {
+  triggers = {
+    vm_id = var.vm_id
+  }
+
   connection {
     type    = "ssh"
     host    = var.ssh_host
@@ -42,6 +46,10 @@ resource "null_resource" "wait_for_cloud_init" {
 # Copy provisioning scripts
 resource "null_resource" "upload_scripts" {
   depends_on = [null_resource.wait_for_cloud_init]
+
+  triggers = {
+    vm_id = var.vm_id
+  }
 
   connection {
     type        = "ssh"
@@ -77,6 +85,10 @@ resource "null_resource" "upload_scripts" {
 resource "null_resource" "install_postgresql" {
   depends_on = [null_resource.upload_scripts]
 
+  triggers = {
+    vm_id = var.vm_id
+  }
+
   connection {
     type        = "ssh"
     host        = var.ssh_host
@@ -90,10 +102,7 @@ resource "null_resource" "install_postgresql" {
 
   provisioner "remote-exec" {
     inline = [
-      "export DB_PASSWORD='${var.db_password}'",
-      "export DB_NAME='${var.db_name}'",
-      "export DB_USER='${var.db_user}'",
-      "sudo -E /opt/install/scripts/install-postgresql.sh"
+      "sudo DB_PASSWORD='${var.db_password}' DB_NAME='${var.db_name}' DB_USER='${var.db_user}' /opt/install/scripts/install-postgresql.sh"
     ]
   }
 }
@@ -102,6 +111,10 @@ resource "null_resource" "install_postgresql" {
 resource "null_resource" "install_redis" {
   depends_on = [null_resource.upload_scripts]
 
+  triggers = {
+    vm_id = var.vm_id
+  }
+
   connection {
     type        = "ssh"
     host        = var.ssh_host
@@ -115,8 +128,7 @@ resource "null_resource" "install_redis" {
 
   provisioner "remote-exec" {
     inline = [
-      "export REDIS_PASSWORD='${var.redis_password}'",
-      "sudo -E /opt/install/scripts/install-redis.sh"
+      "sudo REDIS_PASSWORD='${var.redis_password}' /opt/install/scripts/install-redis.sh"
     ]
   }
 }
@@ -128,6 +140,10 @@ resource "null_resource" "install_nodejs" {
     null_resource.install_redis
   ]
 
+  triggers = {
+    vm_id = var.vm_id
+  }
+
   connection {
     type        = "ssh"
     host        = var.ssh_host
@@ -141,9 +157,7 @@ resource "null_resource" "install_nodejs" {
 
   provisioner "remote-exec" {
     inline = [
-      "export APP_DIR='${var.app_dir}'",
-      "export NODE_VERSION='${var.node_version}'",
-      "sudo -E /opt/install/scripts/install-nodejs.sh"
+      "sudo APP_DIR='${var.app_dir}' NODE_VERSION='${var.node_version}' /opt/install/scripts/install-nodejs.sh"
     ]
   }
 }
@@ -152,6 +166,10 @@ resource "null_resource" "install_nodejs" {
 resource "null_resource" "install_nginx" {
   depends_on = [null_resource.install_nodejs]
 
+  triggers = {
+    vm_id = var.vm_id
+  }
+
   connection {
     type        = "ssh"
     host        = var.ssh_host
@@ -165,9 +183,7 @@ resource "null_resource" "install_nginx" {
 
   provisioner "remote-exec" {
     inline = [
-      "export DOMAIN='${var.domain}'",
-      "export API_PORT='${var.api_port}'",
-      "sudo -E /opt/install/scripts/install-nginx.sh"
+      "sudo DOMAIN='${var.domain}' API_PORT='${var.api_port}' /opt/install/scripts/install-nginx.sh"
     ]
   }
 }
@@ -177,8 +193,9 @@ resource "null_resource" "upload_deploy_key" {
   count      = local.has_deploy_key ? 1 : 0
   depends_on = [null_resource.install_nginx]
 
-  # Re-run when key changes
+  # Re-run when VM recreated or key changes
   triggers = {
+    vm_id    = var.vm_id
     key_hash = sha256(local.git_deploy_key_content)
   }
 
@@ -222,6 +239,10 @@ resource "null_resource" "deploy_app" {
     null_resource.upload_deploy_key
   ]
 
+  triggers = {
+    vm_id = var.vm_id
+  }
+
   connection {
     type        = "ssh"
     host        = var.ssh_host
@@ -235,22 +256,25 @@ resource "null_resource" "deploy_app" {
 
   provisioner "remote-exec" {
     inline = [
-      "export APP_DIR='${var.app_dir}'",
-      "export DB_PASSWORD='${var.db_password}'",
-      "export DB_NAME='${var.db_name}'",
-      "export DB_USER='${var.db_user}'",
-      "export REDIS_PASSWORD='${var.redis_password}'",
-      "export API_PORT='${var.api_port}'",
-      "export TERRAFORM_REPO_PATH='${var.terraform_repo_path}'",
-      "export APP_GIT_REPO='${var.app_git_repo}'",
-      "export INFISICAL_SITE_URL='${var.infisical_site_url}'",
-      "export INFISICAL_CLIENT_ID='${var.infisical_client_id}'",
-      "export INFISICAL_CLIENT_SECRET='${var.infisical_client_secret}'",
-      "export PROXMOX_ENDPOINT='${var.proxmox_endpoint}'",
-      "export PROXMOX_API_TOKEN='${var.proxmox_api_token}'",
-      "export PROXMOX_SSH_USER='${var.proxmox_ssh_user}'",
-      "export CLOUDFLARE_TUNNEL_TOKEN='${var.cloudflare_tunnel_token}'",
-      "sudo -E /opt/install/scripts/deploy-app.sh"
+      <<-EOT
+      sudo \
+        APP_DIR='${var.app_dir}' \
+        DB_PASSWORD='${var.db_password}' \
+        DB_NAME='${var.db_name}' \
+        DB_USER='${var.db_user}' \
+        REDIS_PASSWORD='${var.redis_password}' \
+        API_PORT='${var.api_port}' \
+        TERRAFORM_REPO_PATH='${var.terraform_repo_path}' \
+        APP_GIT_REPO='${var.app_git_repo}' \
+        INFISICAL_SITE_URL='${var.infisical_site_url}' \
+        INFISICAL_CLIENT_ID='${var.infisical_client_id}' \
+        INFISICAL_CLIENT_SECRET='${var.infisical_client_secret}' \
+        PROXMOX_ENDPOINT='${var.proxmox_endpoint}' \
+        PROXMOX_API_TOKEN='${var.proxmox_api_token}' \
+        PROXMOX_SSH_USER='${var.proxmox_ssh_user}' \
+        CLOUDFLARE_TUNNEL_TOKEN='${var.cloudflare_tunnel_token}' \
+        /opt/install/scripts/deploy-app.sh
+      EOT
     ]
   }
 }
@@ -259,6 +283,10 @@ resource "null_resource" "deploy_app" {
 resource "null_resource" "install_cloudflared" {
   count      = var.cloudflare_tunnel_token != "" ? 1 : 0
   depends_on = [null_resource.deploy_app]
+
+  triggers = {
+    vm_id = var.vm_id
+  }
 
   connection {
     type    = "ssh"

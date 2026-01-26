@@ -85,6 +85,7 @@ module "provisioner" {
 
   depends_on = [module.platform_vm]
 
+  vm_id                = module.platform_vm.vm_id
   ssh_host             = module.platform_vm.ip_address
   ssh_user             = var.deploy_user
   ssh_private_key_path = var.ssh_private_key_path

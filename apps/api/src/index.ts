@@ -1,6 +1,6 @@
+import 'dotenv/config'; // Must be first to load .env before other imports
 import express from 'express';
 import cors from 'cors';
-import { config } from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import { authRouter } from './routes/auth.js';
 import { userRouter } from './routes/users.js';
@@ -18,8 +18,6 @@ import { authenticate } from './middleware/auth.js';
 import { initializeEmail } from './services/email.js';
 import { apiRateLimit, authRateLimit } from './middleware/rateLimit.js';
 import { requestLogger } from './middleware/requestLogger.js';
-
-config();
 
 // Initialize email service
 initializeEmail();
