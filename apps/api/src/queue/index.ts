@@ -1,5 +1,6 @@
-import { Queue, Worker, Job } from 'bullmq';
+import { Queue, Worker, Job, QueueOptions, WorkerOptions } from 'bullmq';
 import IORedis from 'ioredis';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../index.js';
 import { TenantProvisioner, getProvisioner } from '../services/terraform/index.js';
 import { ApexProvisioner, getApexProvisioner } from '../services/terraform/apex-provisioner.js';
@@ -39,7 +40,7 @@ const connection = new IORedis(process.env.REDIS_URL || 'redis://localhost:6379'
 
 // Queue for provisioning jobs
 export const provisioningQueue = new Queue('provisioning', {
-  connection: connection as Parameters<typeof Queue>[1]['connection'],
+  connection: connection as QueueOptions['connection'],
   defaultJobOptions: {
     attempts: 1, // Terraform jobs shouldn't auto-retry
     removeOnComplete: 100,
@@ -211,7 +212,7 @@ export const provisioningWorker = new Worker<ProvisioningJobData>(
         data: {
           status: 'COMPLETED',
           completedAt: new Date(),
-          output: result,
+          output: result as Prisma.InputJsonValue,
         },
       });
 
@@ -252,7 +253,7 @@ export const provisioningWorker = new Worker<ProvisioningJobData>(
     }
   },
   {
-    connection: connection as Parameters<typeof Worker>[2]['connection'],
+    connection: connection as WorkerOptions['connection'],
     concurrency: 1, // Only 1 terraform job at a time to prevent conflicts
   }
 );
@@ -269,7 +270,7 @@ async function addJobLog(
       jobId,
       level,
       message,
-      metadata: metadata || undefined,
+      metadata: (metadata as Prisma.InputJsonValue) || undefined,
     },
   });
 

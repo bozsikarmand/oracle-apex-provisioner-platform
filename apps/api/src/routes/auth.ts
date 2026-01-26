@@ -10,7 +10,7 @@ import {
 import { authenticate } from '../middleware/auth.js';
 import { audit, getAuditContext } from '../services/audit.js';
 
-export const authRouter = Router();
+export const authRouter: Router = Router();
 
 const registerSchema = z.object({
   email: z.string().email(),
