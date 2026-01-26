@@ -10,6 +10,16 @@ declare global {
   }
 }
 
+// Type for authenticated requests
+export interface AuthenticatedRequest extends Request {
+  user: JwtPayload;
+}
+
+// Helper function to check if user is admin
+export function isAdmin(req: Request): boolean {
+  return req.user?.role === 'ADMIN';
+}
+
 // Authenticate JWT token
 export function authenticate(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;

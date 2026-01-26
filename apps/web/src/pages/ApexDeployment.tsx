@@ -178,8 +178,8 @@ export default function ApexDeployment() {
 
   // Create deployment plan mutation
   const createPlanMutation = useMutation({
-    mutationFn: (data: { architecture: string; selectedVMs: Record<string, number | null> }) =>
-      api.post('/apex/plan', data),
+    mutationFn: async (data: { architecture: string; selectedVMs: Record<string, number | null> }): Promise<DeploymentPlan> =>
+      api.post('/apex/plan', data) as Promise<DeploymentPlan>,
     onSuccess: (plan: DeploymentPlan) => {
       setDeploymentPlan(plan);
       toast.success('Deployment plan created');

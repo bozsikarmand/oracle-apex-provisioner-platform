@@ -126,10 +126,34 @@ if [ -n "$INFISICAL_CLIENT_ID" ] && [ -n "$INFISICAL_CLIENT_SECRET" ]; then
                 export TF_VAR_redis_password=""
             fi
 
-            DEPLOY_KEY=$(get_secret "$APEX_PLATFORM_ID" "git-deploy-key")
-            if [ -n "$DEPLOY_KEY" ]; then
-                export TF_VAR_git_deploy_key="$DEPLOY_KEY"
-                echo -e "  ${GREEN}✓${NC} git-deploy-key"
+            echo "  Fetching git-deploy-key..."
+            DEPLOY_KEY_RAW=$(curl -s -H "Authorization: Bearer $INFISICAL_TOKEN" \
+                "$INFISICAL_URL/api/v3/secrets/raw/git-deploy-key?workspaceId=${APEX_PLATFORM_ID}&environment=prod&secretPath=/")
+
+            # Check if we got an error
+            if echo "$DEPLOY_KEY_RAW" | jq -e '.error' > /dev/null 2>&1; then
+                echo -e "  ${RED}Error from Infisical:${NC}"
+                echo "$DEPLOY_KEY_RAW" | jq '.error, .message' 2>/dev/null
+            fi
+
+            DEPLOY_KEY_VALUE=$(echo "$DEPLOY_KEY_RAW" | jq -r '.secret.secretValue // empty' 2>/dev/null)
+
+            # Check if it's base64 encoded (starts with typical base64 chars, not "-----BEGIN")
+            if [[ "$DEPLOY_KEY_VALUE" =~ ^[A-Za-z0-9+/] ]] && [[ ! "$DEPLOY_KEY_VALUE" =~ ^-----BEGIN ]]; then
+                # Pass base64 directly to Terraform (avoids shell corruption of multiline content)
+                export TF_VAR_git_deploy_key_base64="$DEPLOY_KEY_VALUE"
+                # Verify the decoded key looks valid
+                DECODED_LEN=$(echo "$DEPLOY_KEY_VALUE" | base64 -d 2>/dev/null | wc -c)
+                DECODED_HASH=$(echo "$DEPLOY_KEY_VALUE" | base64 -d 2>/dev/null | sha256sum | cut -d' ' -f1)
+                echo -e "  ${GREEN}✓${NC} git-deploy-key (base64, decodes to $DECODED_LEN bytes)"
+                echo "  Key hash: $DECODED_HASH"
+            elif [ -n "$DEPLOY_KEY_VALUE" ]; then
+                # Raw key provided - encode it as base64 for safe transport
+                export TF_VAR_git_deploy_key_base64=$(printf '%s' "$DEPLOY_KEY_VALUE" | base64 -w 0)
+                echo -e "  ${GREEN}✓${NC} git-deploy-key (encoded to base64)"
+            else
+                echo -e "  ${YELLOW}⚠${NC} git-deploy-key not found"
+                echo "      Store as base64: cat key | base64 -w 0"
             fi
 
             # Pass Infisical credentials for runtime

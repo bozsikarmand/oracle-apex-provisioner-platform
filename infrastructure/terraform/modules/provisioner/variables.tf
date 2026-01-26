@@ -100,7 +100,14 @@ variable "app_git_repo" {
 }
 
 variable "git_deploy_key" {
-  description = "SSH private key for cloning private git repositories"
+  description = "SSH private key for cloning private git repositories (deprecated, use git_deploy_key_base64)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "git_deploy_key_base64" {
+  description = "Base64-encoded SSH private key for cloning private git repositories"
   type        = string
   sensitive   = true
   default     = ""

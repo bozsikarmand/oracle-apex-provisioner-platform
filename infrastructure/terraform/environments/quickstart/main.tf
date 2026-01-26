@@ -103,9 +103,10 @@ module "provisioner" {
   redis_password = var.redis_password
 
   # Application
-  app_git_repo        = var.app_git_repo
-  git_deploy_key      = var.git_deploy_key
-  domain              = var.domain
+  app_git_repo           = var.app_git_repo
+  git_deploy_key         = var.git_deploy_key
+  git_deploy_key_base64  = var.git_deploy_key_base64
+  domain                 = var.domain
   node_version        = var.node_version
   api_port            = var.api_port
   terraform_repo_path = var.terraform_repo_path

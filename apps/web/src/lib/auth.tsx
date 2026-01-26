@@ -10,11 +10,12 @@ interface User {
   tenantName?: string;
 }
 
-interface AuthContextType {
+export interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  token: string | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -23,6 +24,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -32,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (tokens && storedUser) {
       setUser(storedUser);
+      setToken(tokens.accessToken);
     }
 
     setIsLoading(false);
@@ -40,6 +43,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string) => {
     const { user } = await api.login(email, password);
     setUser(user);
+    const tokens = getStoredTokens();
+    setToken(tokens?.accessToken ?? null);
   };
 
   const logout = async () => {
@@ -47,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.logout();
     } finally {
       setUser(null);
+      setToken(null);
       clearStoredTokens();
     }
   };
@@ -58,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         isAuthenticated: !!user,
         isAdmin: user?.role === 'ADMIN',
+        token,
         login,
         logout,
       }}

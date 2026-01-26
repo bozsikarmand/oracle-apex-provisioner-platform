@@ -22,8 +22,8 @@ dnf install -y nodejs
 node --version
 npm --version
 
-# Install pnpm globally
-npm install -g pnpm
+# Install pnpm globally (version 9.x for lockfile compatibility)
+npm install -g pnpm@9
 
 # Install PM2 for process management
 npm install -g pm2
@@ -33,7 +33,7 @@ mkdir -p "$APP_DIR"
 
 # Create app user
 if ! id -u appuser >/dev/null 2>&1; then
-    useradd -r -s /bin/false -d "$APP_DIR" appuser
+    useradd -r -s /bin/bash -d "$APP_DIR" appuser
 fi
 
 # Set ownership

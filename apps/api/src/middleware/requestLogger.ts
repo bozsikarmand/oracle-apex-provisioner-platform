@@ -82,11 +82,11 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
       `${statusColor}${req.method}\x1b[0m ${req.originalUrl} ${statusColor}${res.statusCode}\x1b[0m ${duration.toFixed(2)}ms`
     );
 
-    // Call original end
+    // Call original end - cast to any to handle overloaded signatures
     if (typeof encoding === 'function') {
-      return originalEnd.call(this, chunk, encoding);
+      return (originalEnd as any).call(this, chunk, encoding);
     }
-    return originalEnd.call(this, chunk, encoding, callback);
+    return (originalEnd as any).call(this, chunk, encoding, callback);
   };
 
   next();

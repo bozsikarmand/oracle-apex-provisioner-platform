@@ -98,13 +98,13 @@ chown -R appuser:appuser "$APP_DIR"
 
 # Install dependencies and build
 cd "$APP_DIR"
-sudo -u appuser pnpm install --frozen-lockfile
-sudo -u appuser pnpm build
+sudo -u appuser HOME="$APP_DIR" pnpm install --frozen-lockfile
+sudo -u appuser HOME="$APP_DIR" pnpm build
 
 # Generate Prisma client and push schema
 cd "${APP_DIR}/apps/api"
-sudo -u appuser pnpm db:generate
-sudo -u appuser pnpm db:push
+sudo -u appuser HOME="$APP_DIR" pnpm db:generate
+sudo -u appuser HOME="$APP_DIR" pnpm db:push
 
 # Create PM2 ecosystem file
 cat > "${APP_DIR}/ecosystem.config.js" << 'PMEOF'
@@ -130,9 +130,9 @@ chown appuser:appuser "${APP_DIR}/ecosystem.config.js"
 
 # Start with PM2
 cd "$APP_DIR"
-sudo -u appuser pm2 delete apex-provisioner-api 2>/dev/null || true
-sudo -u appuser pm2 start ecosystem.config.js
-sudo -u appuser pm2 save
+sudo -u appuser HOME="$APP_DIR" pm2 delete apex-provisioner-api 2>/dev/null || true
+sudo -u appuser HOME="$APP_DIR" pm2 start ecosystem.config.js
+sudo -u appuser HOME="$APP_DIR" pm2 save
 
 # Verify API is running
 sleep 3

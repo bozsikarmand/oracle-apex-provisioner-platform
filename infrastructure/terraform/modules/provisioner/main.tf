@@ -12,6 +12,9 @@ terraform {
 
 locals {
   bastion_key_path = var.bastion_private_key_path != null ? var.bastion_private_key_path : var.ssh_private_key_path
+  # Prefer base64-encoded key (avoids shell corruption), fall back to raw key
+  git_deploy_key_content = var.git_deploy_key_base64 != "" ? base64decode(var.git_deploy_key_base64) : var.git_deploy_key
+  has_deploy_key         = local.git_deploy_key_content != ""
 }
 
 # Wait for cloud-init to complete
@@ -171,8 +174,13 @@ resource "null_resource" "install_nginx" {
 
 # Upload deploy key if provided
 resource "null_resource" "upload_deploy_key" {
-  count      = var.git_deploy_key != "" ? 1 : 0
+  count      = local.has_deploy_key ? 1 : 0
   depends_on = [null_resource.install_nginx]
+
+  # Re-run when key changes
+  triggers = {
+    key_hash = sha256(local.git_deploy_key_content)
+  }
 
   connection {
     type    = "ssh"
@@ -193,7 +201,7 @@ resource "null_resource" "upload_deploy_key" {
   }
 
   provisioner "file" {
-    content     = var.git_deploy_key
+    content     = local.git_deploy_key_content
     destination = "/tmp/deploy_key"
   }
 
@@ -201,13 +209,7 @@ resource "null_resource" "upload_deploy_key" {
     inline = [
       "sudo mv /tmp/deploy_key /root/.ssh/deploy_key",
       "sudo chmod 600 /root/.ssh/deploy_key",
-      "sudo tee /root/.ssh/config > /dev/null << 'EOF'",
-      "Host gitlab.com",
-      "    HostName gitlab.com",
-      "    User git",
-      "    IdentityFile /root/.ssh/deploy_key",
-      "    StrictHostKeyChecking no",
-      "EOF",
+      "echo -e 'Host github.com\\n    HostName github.com\\n    User git\\n    IdentityFile /root/.ssh/deploy_key\\n    StrictHostKeyChecking no\\n\\nHost gitlab.com\\n    HostName gitlab.com\\n    User git\\n    IdentityFile /root/.ssh/deploy_key\\n    StrictHostKeyChecking no' | sudo tee /root/.ssh/config > /dev/null",
       "sudo chmod 600 /root/.ssh/config"
     ]
   }

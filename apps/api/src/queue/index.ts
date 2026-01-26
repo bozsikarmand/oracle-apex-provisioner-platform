@@ -39,7 +39,7 @@ const connection = new IORedis(process.env.REDIS_URL || 'redis://localhost:6379'
 
 // Queue for provisioning jobs
 export const provisioningQueue = new Queue('provisioning', {
-  connection,
+  connection: connection as Parameters<typeof Queue>[1]['connection'],
   defaultJobOptions: {
     attempts: 1, // Terraform jobs shouldn't auto-retry
     removeOnComplete: 100,
@@ -252,7 +252,7 @@ export const provisioningWorker = new Worker<ProvisioningJobData>(
     }
   },
   {
-    connection,
+    connection: connection as Parameters<typeof Worker>[2]['connection'],
     concurrency: 1, // Only 1 terraform job at a time to prevent conflicts
   }
 );

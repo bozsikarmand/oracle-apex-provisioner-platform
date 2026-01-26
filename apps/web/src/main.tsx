@@ -6,6 +6,7 @@ import { AuthProvider } from './lib/auth';
 import { ToastProvider } from './lib/toast';
 import { ThemeProvider } from './lib/theme';
 import { I18nProvider } from './lib/i18n';
+import { SetupProvider } from './lib/setup';
 import App from './App';
 import './index.css';
 
@@ -24,11 +25,13 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <I18nProvider>
           <ThemeProvider>
-            <AuthProvider>
-              <ToastProvider>
-                <App />
-              </ToastProvider>
-            </AuthProvider>
+            <SetupProvider>
+              <AuthProvider>
+                <ToastProvider>
+                  <App />
+                </ToastProvider>
+              </AuthProvider>
+            </SetupProvider>
           </ThemeProvider>
         </I18nProvider>
       </BrowserRouter>

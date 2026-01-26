@@ -23,7 +23,7 @@ interface AuditEntry {
  */
 export function getAuditContext(req: Request): AuditContext {
   return {
-    userId: req.user?.id,
+    userId: req.user?.userId,
     userEmail: req.user?.email,
     ipAddress: req.ip || req.socket?.remoteAddress,
     userAgent: req.headers['user-agent'],

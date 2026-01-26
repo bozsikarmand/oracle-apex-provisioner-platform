@@ -205,7 +205,14 @@ variable "app_git_repo" {
 }
 
 variable "git_deploy_key" {
-  description = "SSH deploy key for private git repository (optional)"
+  description = "SSH deploy key for private git repository (deprecated, use git_deploy_key_base64)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "git_deploy_key_base64" {
+  description = "Base64-encoded SSH deploy key for private git repository"
   type        = string
   sensitive   = true
   default     = ""
