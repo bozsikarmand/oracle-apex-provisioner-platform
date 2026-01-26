@@ -25,6 +25,7 @@
     "ioredis": "^5.4.2",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^6.9.16",
+    "undici": "^6.21.0",
     "zod": "^3.24.1"
   },
   "devDependencies": {
