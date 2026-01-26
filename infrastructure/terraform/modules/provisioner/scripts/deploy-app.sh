@@ -108,7 +108,7 @@ chown -R appuser:appuser "$APP_DIR"
 
 # Install dependencies
 cd "$APP_DIR"
-sudo -u appuser HOME="$APP_DIR" pnpm install --frozen-lockfile
+sudo -u appuser HOME="$APP_DIR" pnpm install
 
 # Generate Prisma client BEFORE building (required for TypeScript compilation)
 cd "${APP_DIR}/apps/api"
