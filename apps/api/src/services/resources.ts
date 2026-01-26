@@ -1,4 +1,4 @@
-import { ResourceType, ResourceStatus } from '@prisma/client';
+import { ResourceType, ResourceStatus, Prisma } from '@prisma/client';
 import { prisma } from '../index.js';
 
 interface CreateResourceInput {
@@ -33,7 +33,7 @@ export async function upsertResource(input: CreateResourceInput) {
       proxmoxNode: input.proxmoxNode,
       proxmoxVmName: input.proxmoxVmName,
       jobId: input.jobId,
-      metadata: input.metadata || undefined,
+      metadata: (input.metadata as Prisma.InputJsonValue) || undefined,
       status: 'CREATING',
     },
     update: {
@@ -43,7 +43,7 @@ export async function upsertResource(input: CreateResourceInput) {
       proxmoxNode: input.proxmoxNode,
       proxmoxVmName: input.proxmoxVmName,
       jobId: input.jobId,
-      metadata: input.metadata || undefined,
+      metadata: (input.metadata as Prisma.InputJsonValue) || undefined,
       status: 'CREATING',
     },
   });
@@ -67,7 +67,7 @@ export async function updateResourceStatus(
     },
     data: {
       status,
-      ...(metadata && { metadata }),
+      ...(metadata && { metadata: metadata as Prisma.InputJsonValue }),
     },
   });
 }

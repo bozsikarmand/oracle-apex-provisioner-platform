@@ -1,4 +1,4 @@
-import { AuditAction } from '@prisma/client';
+import { AuditAction, Prisma } from '@prisma/client';
 import { prisma } from '../index.js';
 import { Request } from 'express';
 
@@ -47,7 +47,7 @@ export async function audit(
         action: entry.action,
         resource: entry.resource,
         resourceId: entry.resourceId,
-        details: entry.details || undefined,
+        details: (entry.details as Prisma.InputJsonValue) || undefined,
         success: entry.success ?? true,
         error: entry.error,
       },

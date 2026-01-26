@@ -36,11 +36,7 @@ export async function createBackup(includeAuditLogs = false): Promise<{
 
   // Fetch all data
   const [tenants, users, jobs, resources, auditLogs] = await Promise.all([
-    prisma.tenant.findMany({
-      include: {
-        secrets: true,
-      },
-    }),
+    prisma.tenant.findMany(),
     prisma.user.findMany({
       select: {
         id: true,
@@ -210,23 +206,11 @@ export async function restoreBackup(
     // Restore tenants
     if (restoreTenants && data.tenants.length > 0) {
       for (const tenant of data.tenants as any[]) {
-        const { secrets, ...tenantData } = tenant;
         await tx.tenant.upsert({
-          where: { id: tenantData.id },
-          create: tenantData,
-          update: tenantData,
+          where: { id: tenant.id },
+          create: tenant,
+          update: tenant,
         });
-
-        // Restore secrets
-        if (secrets && secrets.length > 0) {
-          for (const secret of secrets) {
-            await tx.tenantSecret.upsert({
-              where: { id: secret.id },
-              create: secret,
-              update: secret,
-            });
-          }
-        }
 
         restored.tenants++;
       }

@@ -301,6 +301,7 @@ export class ApexProvisioner {
       proxmoxNode: string;
       networkPrefix: string;
       vmIdOffset: number;
+      secretProjectId: string | null;
     },
     deployment: any,
     secrets: Record<string, string>,
