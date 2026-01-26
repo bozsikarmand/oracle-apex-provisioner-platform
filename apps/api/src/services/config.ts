@@ -282,12 +282,20 @@ export class ConfigService {
         return { success: false, error: 'Invalid API token format. Expected: user@realm!tokenid=secret' };
       }
 
-      const response = await fetch(`${config.endpoint}/api2/json/version`, {
+      // Use undici for requests with self-signed cert support
+      const { fetch: undiciFetch, Agent } = await import('undici');
+      const agent = new Agent({
+        connect: {
+          rejectUnauthorized: false, // Allow self-signed certs
+        },
+      });
+
+      const response = await undiciFetch(`${config.endpoint}/api2/json/version`, {
         method: 'GET',
         headers: {
           Authorization: `PVEAPIToken=${tokenId}=${tokenSecret}`,
         },
-        // @ts-ignore - Node fetch doesn't have rejectUnauthorized option
+        dispatcher: agent,
       });
 
       if (!response.ok) {
@@ -299,16 +307,17 @@ export class ConfigService {
 
       // If node specified, verify it exists
       if (config.node) {
-        const nodesResponse = await fetch(`${config.endpoint}/api2/json/nodes`, {
+        const nodesResponse = await undiciFetch(`${config.endpoint}/api2/json/nodes`, {
           method: 'GET',
           headers: {
             Authorization: `PVEAPIToken=${tokenId}=${tokenSecret}`,
           },
+          dispatcher: agent,
         });
 
         if (nodesResponse.ok) {
-          const nodesData = await nodesResponse.json();
-          const nodeExists = nodesData.data?.some((n: any) => n.node === config.node);
+          const nodesData = await nodesResponse.json() as { data?: { node: string }[] };
+          const nodeExists = nodesData.data?.some((n) => n.node === config.node);
 
           if (!nodeExists) {
             return { success: false, error: `Node '${config.node}' not found` };
