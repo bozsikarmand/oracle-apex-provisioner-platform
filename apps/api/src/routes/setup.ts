@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
-import bcrypt from 'bcryptjs';
+import argon2 from 'argon2';
 import { prisma } from '../index.js';
 import {
   getConfigService,
@@ -8,7 +8,7 @@ import {
   ProxmoxTestConfig,
   SmtpTestConfig,
 } from '../services/config.js';
-import { authenticate, AuthenticatedRequest, isAdmin } from '../middleware/auth.js';
+import { authenticate, AuthenticatedRequest, requireAdmin } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -300,7 +300,7 @@ router.post('/admin', async (req: Request, res: Response) => {
     }
 
     // Hash password
-    const hashedPassword = await bcrypt.hash(password, 12);
+    const hashedPassword = await argon2.hash(password);
 
     // Create admin user
     await prisma.user.create({
@@ -373,7 +373,7 @@ router.post('/complete', async (_req: Request, res: Response) => {
  * GET /api/setup/config
  * Get current configuration (admin only)
  */
-router.get('/config', authenticate, isAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+router.get('/config', authenticate, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const configService = getConfigService();
     const config = await configService.getAllConfig();

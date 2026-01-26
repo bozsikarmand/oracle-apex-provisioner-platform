@@ -96,14 +96,20 @@ fi
 # Set ownership of app directory
 chown -R appuser:appuser "$APP_DIR"
 
-# Install dependencies and build
+# Install dependencies
 cd "$APP_DIR"
 sudo -u appuser HOME="$APP_DIR" pnpm install --frozen-lockfile
-sudo -u appuser HOME="$APP_DIR" pnpm build
 
-# Generate Prisma client and push schema
+# Generate Prisma client BEFORE building (required for TypeScript compilation)
 cd "${APP_DIR}/apps/api"
 sudo -u appuser HOME="$APP_DIR" pnpm db:generate
+
+# Build all packages
+cd "$APP_DIR"
+sudo -u appuser HOME="$APP_DIR" pnpm build
+
+# Push database schema
+cd "${APP_DIR}/apps/api"
 sudo -u appuser HOME="$APP_DIR" pnpm db:push
 
 # Create PM2 ecosystem file
