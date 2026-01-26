@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../index.js';
 
-export const eventsRouter = Router();
+export const eventsRouter: Router = Router();
 
 // Store active SSE connections
 const clients = new Map<string, Set<Response>>();
@@ -10,7 +10,7 @@ const clients = new Map<string, Set<Response>>();
  * SSE endpoint for job log streaming
  */
 eventsRouter.get('/jobs/:jobId/logs', async (req: Request, res: Response) => {
-  const { jobId } = req.params;
+  const jobId = req.params.jobId as string;
 
   // Verify job exists and user has access
   const job = await prisma.job.findUnique({

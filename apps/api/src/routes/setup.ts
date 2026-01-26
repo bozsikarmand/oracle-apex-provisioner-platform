@@ -10,7 +10,7 @@ import {
 } from '../services/config.js';
 import { authenticate, AuthenticatedRequest, requireAdmin } from '../middleware/auth.js';
 
-const router = Router();
+const router: Router = Router();
 
 // Schemas
 const infisicalConfigSchema = z.object({
@@ -373,7 +373,7 @@ router.post('/complete', async (_req: Request, res: Response) => {
  * GET /api/setup/config
  * Get current configuration (admin only)
  */
-router.get('/config', authenticate, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+router.get('/config', authenticate, requireAdmin, async (_req: Request, res: Response) => {
   try {
     const configService = getConfigService();
     const config = await configService.getAllConfig();

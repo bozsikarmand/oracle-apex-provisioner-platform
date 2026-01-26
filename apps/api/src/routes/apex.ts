@@ -17,7 +17,7 @@ import {
 } from '@apex-provisioner/shared';
 import { getDeploymentPlanner, Architecture, VMRole } from '../services/deployment/planner.js';
 
-export const apexRouter = Router();
+export const apexRouter: Router = Router();
 
 // ============================================
 // GET /options - Available deployment options
@@ -99,7 +99,7 @@ apexRouter.get('/options', async (_req, res) => {
 apexRouter.get('/deployment/:tenantId', requireTenantAccess, async (req, res) => {
   try {
     const deployment = await prisma.apexDeployment.findUnique({
-      where: { tenantId: req.params.tenantId },
+      where: { tenantId: req.params.tenantId as string },
       include: {
         dbConfig: true,
         webConfig: true,
@@ -310,10 +310,11 @@ apexRouter.post('/deployment', requireRole('ADMIN'), async (req, res) => {
 // ============================================
 apexRouter.patch('/deployment/:tenantId', requireRole('ADMIN'), async (req, res) => {
   try {
+    const tenantId = req.params.tenantId as string;
     const data = UpdateApexDeploymentSchema.parse(req.body);
 
     const existing = await prisma.apexDeployment.findUnique({
-      where: { tenantId: req.params.tenantId },
+      where: { tenantId },
       include: {
         dbConfig: true,
         webConfig: true,
@@ -332,7 +333,7 @@ apexRouter.patch('/deployment/:tenantId', requireRole('ADMIN'), async (req, res)
 
     // Update deployment
     const deployment = await prisma.apexDeployment.update({
-      where: { tenantId: req.params.tenantId },
+      where: { tenantId },
       data: {
         architecture: data.architecture,
         ordsServerType: data.ordsServerType,
@@ -457,7 +458,7 @@ apexRouter.patch('/deployment/:tenantId', requireRole('ADMIN'), async (req, res)
 // ============================================
 apexRouter.post('/deployment/:tenantId/deploy', requireRole('ADMIN'), async (req, res) => {
   try {
-    const { tenantId } = req.params;
+    const tenantId = req.params.tenantId as string;
     const { deployType } = StartApexDeploymentSchema.parse(req.body);
 
     const tenant = await prisma.tenant.findUnique({
@@ -555,8 +556,9 @@ apexRouter.post('/deployment/:tenantId/deploy', requireRole('ADMIN'), async (req
 // ============================================
 apexRouter.delete('/deployment/:tenantId', requireRole('ADMIN'), async (req, res) => {
   try {
+    const tenantId = req.params.tenantId as string;
     const deployment = await prisma.apexDeployment.findUnique({
-      where: { tenantId: req.params.tenantId },
+      where: { tenantId },
     });
 
     if (!deployment) {
@@ -569,7 +571,7 @@ apexRouter.delete('/deployment/:tenantId', requireRole('ADMIN'), async (req, res
 
     // Delete deployment (cascades to configs)
     await prisma.apexDeployment.delete({
-      where: { tenantId: req.params.tenantId },
+      where: { tenantId },
     });
 
     // Audit log
@@ -577,7 +579,7 @@ apexRouter.delete('/deployment/:tenantId', requireRole('ADMIN'), async (req, res
       action: 'TENANT_DELETED',
       resource: 'apex_deployment',
       resourceId: deployment.id,
-      details: { tenantId: req.params.tenantId },
+      details: { tenantId },
     });
 
     res.status(204).send();
@@ -677,7 +679,7 @@ apexRouter.post('/plan', requireRole('ADMIN'), async (req, res) => {
 // ============================================
 apexRouter.get('/plan/specs/:role', requireRole('ADMIN'), async (req, res) => {
   try {
-    const { role } = req.params;
+    const role = req.params.role as string;
     const validRoles = ['web', 'db', 'proxy', 'all-in-one'];
 
     if (!validRoles.includes(role)) {

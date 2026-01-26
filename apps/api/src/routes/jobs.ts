@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../index.js';
 import { provisioningQueue, cancelRunningJob } from '../queue/index.js';
 import { emitJobStatus } from './events.js';
 import { auditRequest } from '../services/audit.js';
 import { sendJobStatusEmail, isEmailEnabled } from '../services/email.js';
 
-export const jobRouter = Router();
+export const jobRouter: Router = Router();
 
 const createJobSchema = z.object({
   tenantId: z.string(),
@@ -96,7 +97,7 @@ jobRouter.post('/', async (req, res) => {
       data: {
         tenantId: data.tenantId,
         type: data.type,
-        input: data.input || {},
+        input: (data.input || {}) as Prisma.InputJsonValue,
         status: 'QUEUED',
       },
     });

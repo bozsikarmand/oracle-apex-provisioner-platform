@@ -4,7 +4,7 @@ import { prisma } from '../index.js';
 import { hashPassword } from '../utils/password.js';
 import { requireRole } from '../middleware/auth.js';
 
-export const userRouter = Router();
+export const userRouter: Router = Router();
 
 const createUserSchema = z.object({
   email: z.string().email(),
@@ -51,7 +51,7 @@ userRouter.get('/', requireRole('ADMIN'), async (_req, res) => {
 userRouter.get('/:id', requireRole('ADMIN'), async (req, res) => {
   try {
     const user = await prisma.user.findUnique({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       select: {
         id: true,
         email: true,
@@ -152,7 +152,7 @@ userRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
     }
 
     const user = await prisma.user.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       data,
       select: {
         id: true,
@@ -178,13 +178,14 @@ userRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
 // Delete user (admin only)
 userRouter.delete('/:id', requireRole('ADMIN'), async (req, res) => {
   try {
+    const userId = req.params.id as string;
     // Don't allow deleting yourself
-    if (req.params.id === req.user?.userId) {
+    if (userId === req.user?.userId) {
       return res.status(400).json({ error: 'Cannot delete your own account' });
     }
 
     await prisma.user.delete({
-      where: { id: req.params.id },
+      where: { id: userId },
     });
 
     res.status(204).send();
@@ -197,6 +198,7 @@ userRouter.delete('/:id', requireRole('ADMIN'), async (req, res) => {
 // Reset user password (admin only)
 userRouter.post('/:id/reset-password', requireRole('ADMIN'), async (req, res) => {
   try {
+    const userId = req.params.id as string;
     const schema = z.object({
       newPassword: z.string().min(8),
     });
@@ -206,13 +208,13 @@ userRouter.post('/:id/reset-password', requireRole('ADMIN'), async (req, res) =>
     const hashedPassword = await hashPassword(newPassword);
 
     await prisma.user.update({
-      where: { id: req.params.id },
+      where: { id: userId },
       data: { password: hashedPassword },
     });
 
     // Invalidate all sessions
     await prisma.session.deleteMany({
-      where: { userId: req.params.id },
+      where: { userId },
     });
 
     res.json({ message: 'Password reset successfully' });

@@ -3,7 +3,7 @@ import { requireRole } from '../middleware/auth.js';
 import { queryAuditLogs } from '../services/audit.js';
 import { AuditAction } from '@prisma/client';
 
-export const auditRouter = Router();
+export const auditRouter: Router = Router();
 
 // Get audit logs (admin only)
 auditRouter.get('/', requireRole('ADMIN'), async (req, res) => {

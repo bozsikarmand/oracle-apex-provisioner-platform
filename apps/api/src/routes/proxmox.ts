@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { getProxmoxService } from '../services/proxmox.js';
 
-export const proxmoxRouter = Router();
+export const proxmoxRouter: Router = Router();
 
 /**
  * GET /api/proxmox/nodes
@@ -45,7 +45,7 @@ proxmoxRouter.get('/vms', async (_req: Request, res: Response) => {
  */
 proxmoxRouter.get('/vms/:vmid', async (req: Request, res: Response) => {
   try {
-    const vmid = parseInt(req.params.vmid);
+    const vmid = parseInt(req.params.vmid as string);
 
     if (isNaN(vmid)) {
       res.status(400).json({ error: 'Invalid VM ID' });
@@ -70,7 +70,7 @@ proxmoxRouter.get('/vms/:vmid', async (req: Request, res: Response) => {
  */
 proxmoxRouter.get('/nodes/:node/vms', async (req: Request, res: Response) => {
   try {
-    const { node } = req.params;
+    const node = req.params.node as string;
 
     const proxmoxService = getProxmoxService();
     const vms = await proxmoxService.listVMsOnNode(node);
@@ -90,7 +90,7 @@ proxmoxRouter.get('/nodes/:node/vms', async (req: Request, res: Response) => {
  */
 proxmoxRouter.post('/vms/:vmid/start', async (req: Request, res: Response) => {
   try {
-    const vmid = parseInt(req.params.vmid);
+    const vmid = parseInt(req.params.vmid as string);
 
     if (isNaN(vmid)) {
       res.status(400).json({ error: 'Invalid VM ID' });
@@ -115,7 +115,7 @@ proxmoxRouter.post('/vms/:vmid/start', async (req: Request, res: Response) => {
  */
 proxmoxRouter.post('/vms/:vmid/stop', async (req: Request, res: Response) => {
   try {
-    const vmid = parseInt(req.params.vmid);
+    const vmid = parseInt(req.params.vmid as string);
 
     if (isNaN(vmid)) {
       res.status(400).json({ error: 'Invalid VM ID' });
@@ -140,7 +140,7 @@ proxmoxRouter.post('/vms/:vmid/stop', async (req: Request, res: Response) => {
  */
 proxmoxRouter.post('/vms/:vmid/shutdown', async (req: Request, res: Response) => {
   try {
-    const vmid = parseInt(req.params.vmid);
+    const vmid = parseInt(req.params.vmid as string);
 
     if (isNaN(vmid)) {
       res.status(400).json({ error: 'Invalid VM ID' });
@@ -165,7 +165,7 @@ proxmoxRouter.post('/vms/:vmid/shutdown', async (req: Request, res: Response) =>
  */
 proxmoxRouter.post('/vms/:vmid/reboot', async (req: Request, res: Response) => {
   try {
-    const vmid = parseInt(req.params.vmid);
+    const vmid = parseInt(req.params.vmid as string);
 
     if (isNaN(vmid)) {
       res.status(400).json({ error: 'Invalid VM ID' });

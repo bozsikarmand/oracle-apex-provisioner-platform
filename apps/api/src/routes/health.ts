@@ -5,7 +5,7 @@ import { provisioningQueue } from '../queue/index.js';
 import { requireRole } from '../middleware/auth.js';
 import { getRequestMetrics, getRequestLogs } from '../middleware/requestLogger.js';
 
-export const healthRouter = Router();
+export const healthRouter: Router = Router();
 
 // Basic health check (public)
 healthRouter.get('/', async (_req, res) => {

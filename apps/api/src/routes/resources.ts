@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../index.js';
 import { requireRole, requireTenantAccess } from '../middleware/auth.js';
 
-export const resourceRouter = Router();
+export const resourceRouter: Router = Router();
 
 // Get all resources (admin sees all, tenant users see their own)
 resourceRouter.get('/', async (req, res) => {
@@ -32,7 +32,7 @@ resourceRouter.get('/', async (req, res) => {
 resourceRouter.get('/tenant/:tenantId', requireTenantAccess, async (req, res) => {
   try {
     const resources = await prisma.resource.findMany({
-      where: { tenantId: req.params.tenantId },
+      where: { tenantId: req.params.tenantId as string },
       orderBy: { type: 'asc' },
     });
 
@@ -77,7 +77,7 @@ resourceRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
     const { status, metadata, ipAddress, vmId, proxmoxVmName } = req.body;
 
     const resource = await prisma.resource.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       data: {
         ...(status && { status }),
         ...(metadata && { metadata }),

@@ -11,7 +11,7 @@ import {
 } from '../services/backup.js';
 import { auditRequest } from '../services/audit.js';
 
-export const backupRouter = Router();
+export const backupRouter: Router = Router();
 
 // List all backups
 backupRouter.get('/', requireRole('ADMIN'), async (_req, res) => {
@@ -47,7 +47,7 @@ backupRouter.post('/', requireRole('ADMIN'), strictRateLimit, async (req, res) =
 // Get backup info
 backupRouter.get('/:filename', requireRole('ADMIN'), async (req, res) => {
   try {
-    const info = getBackupInfo(req.params.filename);
+    const info = getBackupInfo(req.params.filename as string);
     if (!info) {
       return res.status(404).json({ error: 'Backup not found' });
     }
@@ -61,9 +61,10 @@ backupRouter.get('/:filename', requireRole('ADMIN'), async (req, res) => {
 // Restore from backup
 backupRouter.post('/:filename/restore', requireRole('ADMIN'), strictRateLimit, async (req, res) => {
   try {
+    const filename = req.params.filename as string;
     const { restoreTenants, restoreUsers, restoreJobs, restoreResources } = req.body;
 
-    const result = await restoreBackup(req.params.filename, {
+    const result = await restoreBackup(filename, {
       restoreTenants,
       restoreUsers,
       restoreJobs,
@@ -73,7 +74,7 @@ backupRouter.post('/:filename/restore', requireRole('ADMIN'), strictRateLimit, a
     await auditRequest(req, {
       action: 'TENANT_UPDATED', // Using existing action type
       resource: 'backup',
-      resourceId: req.params.filename,
+      resourceId: filename,
       details: { restored: result.restored },
     });
 
@@ -89,7 +90,8 @@ backupRouter.post('/:filename/restore', requireRole('ADMIN'), strictRateLimit, a
 // Delete a backup
 backupRouter.delete('/:filename', requireRole('ADMIN'), async (req, res) => {
   try {
-    const deleted = deleteBackup(req.params.filename);
+    const filename = req.params.filename as string;
+    const deleted = deleteBackup(filename);
     if (!deleted) {
       return res.status(404).json({ error: 'Backup not found' });
     }
@@ -97,7 +99,7 @@ backupRouter.delete('/:filename', requireRole('ADMIN'), async (req, res) => {
     await auditRequest(req, {
       action: 'TENANT_DELETED', // Using existing action type
       resource: 'backup',
-      resourceId: req.params.filename,
+      resourceId: filename,
     });
 
     res.json({ success: true });

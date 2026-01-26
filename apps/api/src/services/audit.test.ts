@@ -7,14 +7,15 @@ describe('Audit service', () => {
     it('should extract user info from request', () => {
       const mockReq = {
         user: {
-          id: 'user-123',
+          userId: 'user-123',
           email: 'test@example.com',
+          role: 'ADMIN',
         },
         ip: '192.168.1.1',
         headers: {
           'user-agent': 'Mozilla/5.0 Test Browser',
         },
-      } as Partial<Request>;
+      } as unknown as Partial<Request>;
 
       const context = getAuditContext(mockReq as Request);
 

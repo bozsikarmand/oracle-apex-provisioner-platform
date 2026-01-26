@@ -14,7 +14,7 @@ import {
 } from '../services/secrets/index.js';
 import { auditRequest } from '../services/audit.js';
 
-export const tenantRouter = Router();
+export const tenantRouter: Router = Router();
 
 const createTenantSchema = z.object({
   name: z.string().min(1).max(100),
@@ -52,7 +52,7 @@ tenantRouter.get('/', async (req, res) => {
 tenantRouter.get('/:id', requireTenantAccess, async (req, res) => {
   try {
     const tenant = await prisma.tenant.findUnique({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       include: {
         jobs: {
           orderBy: { createdAt: 'desc' },
@@ -199,7 +199,7 @@ tenantRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
 
     // Get existing tenant for validation
     const existingTenant = await prisma.tenant.findUnique({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
     });
 
     if (!existingTenant) {
@@ -214,7 +214,7 @@ tenantRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
           vmIdOffset: data.vmIdOffset || existingTenant.vmIdOffset,
           proxmoxNode: data.proxmoxNode || existingTenant.proxmoxNode,
         },
-        req.params.id
+        req.params.id as string
       );
 
       if (!validation.valid) {
@@ -226,7 +226,7 @@ tenantRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
     }
 
     const tenant = await prisma.tenant.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       data,
     });
 
@@ -251,8 +251,9 @@ tenantRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
 // Delete tenant (admin only)
 tenantRouter.delete('/:id', requireRole('ADMIN'), async (req, res) => {
   try {
+    const tenantId = req.params.id as string;
     await prisma.tenant.update({
-      where: { id: req.params.id },
+      where: { id: tenantId },
       data: { status: 'DELETED' },
     });
 
@@ -260,7 +261,7 @@ tenantRouter.delete('/:id', requireRole('ADMIN'), async (req, res) => {
     await auditRequest(req, {
       action: 'TENANT_DELETED',
       resource: 'tenant',
-      resourceId: req.params.id,
+      resourceId: tenantId,
     });
 
     res.status(204).send();
