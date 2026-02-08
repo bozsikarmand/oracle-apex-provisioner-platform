@@ -1,11 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyAccessToken, JwtPayload } from '../utils/jwt.js';
+import { getOidcService } from '../services/oidc.js';
+import { prisma } from '../index.js';
 
 // Extend Express Request type
 declare global {
   namespace Express {
     interface Request {
       user?: JwtPayload;
+      authMethod?: 'local' | 'oidc';
     }
   }
 }
@@ -13,6 +16,7 @@ declare global {
 // Type for authenticated requests
 export interface AuthenticatedRequest extends Request {
   user: JwtPayload;
+  authMethod: 'local' | 'oidc';
 }
 
 // Helper function to check if user is admin
@@ -20,8 +24,11 @@ export function isAdmin(req: Request): boolean {
   return req.user?.role === 'ADMIN';
 }
 
-// Authenticate JWT token
-export function authenticate(req: Request, res: Response, next: NextFunction) {
+/**
+ * Authenticate using either local JWT or OIDC token
+ * Supports both authentication methods simultaneously
+ */
+export async function authenticate(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -30,11 +37,79 @@ export function authenticate(req: Request, res: Response, next: NextFunction) {
 
   const token = authHeader.substring(7);
 
+  // First, try local JWT authentication
   try {
     const payload = verifyAccessToken(token);
     req.user = payload;
-    next();
+    req.authMethod = 'local';
+    return next();
+  } catch {
+    // Local JWT failed, try OIDC
+  }
+
+  // Try OIDC authentication
+  try {
+    const oidcService = getOidcService();
+    const isOidcEnabled = await oidcService.isEnabled();
+
+    if (!isOidcEnabled) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
+    const oidcUser = await oidcService.verifyToken(token);
+
+    if (!oidcUser) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
+    // Map OIDC user to local user or create/update
+    const appRole = oidcService.mapToAppRole(oidcUser.roles);
+
+    // Find or create user based on OIDC subject
+    let user = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { email: oidcUser.email },
+          { oidcSubject: oidcUser.sub },
+        ],
+      },
+    });
+
+    if (!user) {
+      // Create new user from OIDC
+      user = await prisma.user.create({
+        data: {
+          email: oidcUser.email,
+          name: oidcUser.name,
+          oidcSubject: oidcUser.sub,
+          role: appRole,
+          isActive: true,
+          // No password for OIDC-only users
+        },
+      });
+    } else if (!user.oidcSubject) {
+      // Link existing user to OIDC
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          oidcSubject: oidcUser.sub,
+          // Optionally update role from OIDC
+          // role: appRole,
+        },
+      });
+    }
+
+    req.user = {
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      tenantId: user.tenantId || undefined,
+    };
+    req.authMethod = 'oidc';
+
+    return next();
   } catch (error) {
+    console.error('OIDC authentication error:', error);
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
 }

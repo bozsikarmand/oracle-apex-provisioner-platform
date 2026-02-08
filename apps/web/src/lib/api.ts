@@ -173,6 +173,37 @@ class ApiClient {
     });
   }
 
+  // OIDC methods
+  async getOidcConfig(): Promise<{ enabled: boolean; issuerUrl?: string; clientId?: string }> {
+    const response = await fetch(`${API_BASE}/auth/oidc/config`);
+    if (!response.ok) {
+      return { enabled: false };
+    }
+    return response.json();
+  }
+
+  async loginWithOidcToken(token: string): Promise<{ user: User }> {
+    const response = await fetch(`${API_BASE}/auth/oidc/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'OIDC login failed');
+    }
+
+    const data = await response.json();
+    setStoredTokens({
+      accessToken: data.accessToken,
+      refreshToken: data.refreshToken,
+    });
+    setStoredUser(data.user);
+
+    return { user: data.user };
+  }
+
   // Convenience methods
   get<T>(endpoint: string): Promise<T> {
     return this.request<T>(endpoint);

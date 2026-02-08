@@ -17,6 +17,7 @@ export interface AuthContextType {
   isAdmin: boolean;
   token: string | null;
   login: (email: string, password: string) => Promise<void>;
+  loginWithOidc: (token: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -47,6 +48,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(tokens?.accessToken ?? null);
   };
 
+  const loginWithOidc = async (oidcToken: string) => {
+    const { user } = await api.loginWithOidcToken(oidcToken);
+    setUser(user);
+    const tokens = getStoredTokens();
+    setToken(tokens?.accessToken ?? null);
+  };
+
   const logout = async () => {
     try {
       await api.logout();
@@ -66,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAdmin: user?.role === 'ADMIN',
         token,
         login,
+        loginWithOidc,
         logout,
       }}
     >

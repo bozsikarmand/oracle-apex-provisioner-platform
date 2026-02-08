@@ -41,3 +41,5 @@ apps/api/prisma/*.db-journal
 *.tfvars
 !*.tfvars.example
 .terraform.lock.hcl
+*.tfplan
+tfplan

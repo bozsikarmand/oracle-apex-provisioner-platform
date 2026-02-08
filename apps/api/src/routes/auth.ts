@@ -9,8 +9,134 @@ import {
 } from '../utils/jwt.js';
 import { authenticate } from '../middleware/auth.js';
 import { audit, getAuditContext } from '../services/audit.js';
+import { getOidcService } from '../services/oidc.js';
 
 export const authRouter: Router = Router();
+
+// Get OIDC configuration (public - for login page)
+authRouter.get('/oidc/config', async (_req, res) => {
+  try {
+    const oidcService = getOidcService();
+    const config = await oidcService.getPublicConfig();
+    res.json(config);
+  } catch (error) {
+    console.error('Failed to get OIDC config:', error);
+    res.json({ enabled: false });
+  }
+});
+
+// Exchange OIDC token for local session (for SPA flow)
+authRouter.post('/oidc/token', async (req, res) => {
+  try {
+    const { token } = req.body;
+
+    if (!token) {
+      return res.status(400).json({ error: 'Token is required' });
+    }
+
+    const oidcService = getOidcService();
+    const isEnabled = await oidcService.isEnabled();
+
+    if (!isEnabled) {
+      return res.status(400).json({ error: 'OIDC is not enabled' });
+    }
+
+    const oidcUser = await oidcService.verifyToken(token);
+
+    if (!oidcUser) {
+      return res.status(401).json({ error: 'Invalid OIDC token' });
+    }
+
+    // Map OIDC user to local user or create
+    const appRole = oidcService.mapToAppRole(oidcUser.roles);
+
+    // Find or create user based on OIDC subject
+    let user = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { email: oidcUser.email },
+          { oidcSubject: oidcUser.sub },
+        ],
+      },
+      include: { tenant: true },
+    });
+
+    if (!user) {
+      // Create new user from OIDC
+      user = await prisma.user.create({
+        data: {
+          email: oidcUser.email,
+          name: oidcUser.name,
+          oidcSubject: oidcUser.sub,
+          role: appRole,
+          isActive: true,
+        },
+        include: { tenant: true },
+      });
+    } else if (!user.oidcSubject) {
+      // Link existing user to OIDC
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { oidcSubject: oidcUser.sub },
+        include: { tenant: true },
+      });
+    }
+
+    if (!user.isActive) {
+      return res.status(401).json({ error: 'Account is disabled' });
+    }
+
+    // Generate local tokens
+    const accessToken = generateAccessToken({
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      tenantId: user.tenantId || undefined,
+    });
+
+    const refreshToken = generateRefreshToken();
+
+    // Store refresh token
+    await prisma.session.create({
+      data: {
+        userId: user.id,
+        refreshToken,
+        expiresAt: getRefreshTokenExpiry(),
+        userAgent: req.headers['user-agent'],
+        ipAddress: req.ip,
+      },
+    });
+
+    // Log OIDC login
+    await audit({
+      userId: user.id,
+      userEmail: user.email,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    }, {
+      action: 'LOGIN',
+      resource: 'auth',
+      resourceId: user.id,
+      details: { method: 'oidc' },
+    });
+
+    res.json({
+      accessToken,
+      refreshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        tenantId: user.tenantId,
+        tenantName: user.tenant?.name,
+      },
+    });
+  } catch (error) {
+    console.error('OIDC token exchange failed:', error);
+    res.status(500).json({ error: 'OIDC authentication failed' });
+  }
+});
 
 const registerSchema = z.object({
   email: z.string().email(),
@@ -108,6 +234,17 @@ authRouter.post('/login', async (req, res) => {
         success: false,
       });
       return res.status(401).json({ error: 'Account is disabled' });
+    }
+
+    // Check if user has a password (OIDC-only users don't)
+    if (!user.password) {
+      await audit({ ...auditContext, userId: user.id }, {
+        action: 'LOGIN_FAILED',
+        resource: 'auth',
+        details: { reason: 'OIDC-only account' },
+        success: false,
+      });
+      return res.status(401).json({ error: 'Please use SSO to sign in' });
     }
 
     // Verify password
@@ -315,6 +452,11 @@ authRouter.post('/change-password', authenticate, async (req, res) => {
 
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Check if user has a password (OIDC-only users don't)
+    if (!user.password) {
+      return res.status(400).json({ error: 'Cannot change password for SSO accounts' });
     }
 
     // Verify current password

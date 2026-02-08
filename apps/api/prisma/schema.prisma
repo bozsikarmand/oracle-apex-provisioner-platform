@@ -101,7 +101,7 @@ enum JobStatus {
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
-  password  String   // bcrypt hashed
+  password  String?  // Optional for OIDC-only users
   name      String
 
   role      UserRole @default(TENANT_USER)
@@ -109,6 +109,9 @@ model User {
   // For tenant users, link to their tenant
   tenantId  String?
   tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+
+  // OIDC integration
+  oidcSubject String?  @unique  // OIDC 'sub' claim for linking accounts
 
   // Account status
   isActive  Boolean  @default(true)
@@ -123,6 +126,7 @@ model User {
   sessions  Session[]
 
   @@index([tenantId])
+  @@index([oidcSubject])
   @@map("users")
 }
 

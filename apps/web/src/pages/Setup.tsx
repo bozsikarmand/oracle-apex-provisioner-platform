@@ -2,25 +2,51 @@ import { useNavigate } from 'react-router-dom';
 import { useSetup, SetupStep } from '../lib/setup';
 import { Stepper } from '../components/Stepper';
 import { WelcomeStep } from './setup/WelcomeStep';
+import { SecretsProviderStep } from './setup/SecretsProviderStep';
 import { InfisicalStep } from './setup/InfisicalStep';
+import { OpenBaoStep } from './setup/OpenBaoStep';
 import { ProxmoxStep } from './setup/ProxmoxStep';
+import { AuthProviderStep } from './setup/AuthProviderStep';
+import { OidcStep } from './setup/OidcStep';
 import { EmailStep } from './setup/EmailStep';
 import { AdminStep } from './setup/AdminStep';
 import { CompleteStep } from './setup/CompleteStep';
 import { Loader2 } from 'lucide-react';
 
-const STEPS = [
-  { id: 'welcome', label: 'Welcome' },
-  { id: 'infisical', label: 'Infisical' },
-  { id: 'proxmox', label: 'Proxmox' },
-  { id: 'email', label: 'Email' },
-  { id: 'admin', label: 'Admin' },
-  { id: 'complete', label: 'Complete' },
-];
+// Dynamic steps based on provider selection
+const getSteps = (secretsProvider: 'infisical' | 'openbao', authProvider: 'local' | 'oidc') => {
+  const steps = [
+    { id: 'welcome', label: 'Welcome' },
+    { id: 'secrets', label: 'Secrets' },
+  ];
+
+  // Add secrets provider step
+  if (secretsProvider === 'infisical') {
+    steps.push({ id: 'infisical', label: 'Infisical' });
+  } else {
+    steps.push({ id: 'openbao', label: 'OpenBao' });
+  }
+
+  steps.push({ id: 'proxmox', label: 'Proxmox' });
+  steps.push({ id: 'auth', label: 'Auth' });
+
+  // Add OIDC step if selected
+  if (authProvider === 'oidc') {
+    steps.push({ id: 'oidc', label: 'OIDC' });
+  }
+
+  steps.push({ id: 'email', label: 'Email' });
+  steps.push({ id: 'admin', label: 'Admin' });
+  steps.push({ id: 'complete', label: 'Complete' });
+
+  return steps;
+};
 
 export default function Setup() {
   const navigate = useNavigate();
-  const { status, isLoading, currentStep, setCurrentStep, completeWelcome } = useSetup();
+  const { status, isLoading, currentStep, setCurrentStep, completeWelcome, secretsProvider, authProvider } = useSetup();
+
+  const STEPS = getSteps(secretsProvider, authProvider);
 
   const handleWelcomeNext = async () => {
     await completeWelcome();
@@ -29,7 +55,16 @@ export default function Setup() {
   const handleBack = () => {
     const stepIndex = STEPS.findIndex((s) => s.id === currentStep);
     if (stepIndex > 0) {
-      setCurrentStep(STEPS[stepIndex - 1].id as SetupStep);
+      // Find the previous step that exists in current flow
+      for (let i = stepIndex - 1; i >= 0; i--) {
+        const prevStep = STEPS[i];
+        // Skip provider-specific steps if not selected
+        if (prevStep.id === 'infisical' && secretsProvider !== 'infisical') continue;
+        if (prevStep.id === 'openbao' && secretsProvider !== 'openbao') continue;
+        if (prevStep.id === 'oidc' && authProvider !== 'oidc') continue;
+        setCurrentStep(prevStep.id as SetupStep);
+        break;
+      }
     }
   };
 
@@ -66,10 +101,18 @@ export default function Setup() {
     switch (currentStep) {
       case 'welcome':
         return <WelcomeStep onNext={handleWelcomeNext} />;
+      case 'secrets':
+        return <SecretsProviderStep onNext={handleNext} onBack={handleBack} />;
       case 'infisical':
         return <InfisicalStep onNext={handleNext} onBack={handleBack} />;
+      case 'openbao':
+        return <OpenBaoStep onNext={handleNext} onBack={handleBack} />;
       case 'proxmox':
         return <ProxmoxStep onNext={handleNext} onBack={handleBack} />;
+      case 'auth':
+        return <AuthProviderStep onNext={handleNext} onBack={handleBack} />;
+      case 'oidc':
+        return <OidcStep onNext={handleNext} onBack={handleBack} />;
       case 'email':
         return <EmailStep onNext={handleNext} onBack={handleBack} />;
       case 'admin':
@@ -80,6 +123,17 @@ export default function Setup() {
         return <WelcomeStep onNext={handleWelcomeNext} />;
     }
   };
+
+  // Filter visible steps for stepper display
+  const visibleSteps = STEPS.filter((step) => {
+    // Always show non-conditional steps
+    if (!['infisical', 'openbao', 'oidc'].includes(step.id)) return true;
+    // Show based on provider selection
+    if (step.id === 'infisical') return secretsProvider === 'infisical';
+    if (step.id === 'openbao') return secretsProvider === 'openbao';
+    if (step.id === 'oidc') return authProvider === 'oidc';
+    return true;
+  });
 
   return (
     <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
@@ -93,7 +147,7 @@ export default function Setup() {
         {/* Stepper */}
         <div className="mb-8 overflow-x-auto pb-4">
           <Stepper
-            steps={STEPS}
+            steps={visibleSteps}
             currentStep={currentStep}
             completedSteps={status?.completedSteps || []}
           />
