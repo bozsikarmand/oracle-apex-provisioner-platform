@@ -1,0 +1,195 @@
+################################################################################
+# Oracle APEX Production Environment - 3-VM Architecture
+# Copy this file to terraform.tfvars and fill in your values
+#
+# Architecture:
+#   - Database VM: Oracle 26ai + APEX 24.2
+#   - Web VM: Tomcat 9 + ORDS 25.x
+#   - Proxy VM: Traefik 3.x + Cloudflare Tunnel
+#
+# Security:
+#   - NO external ports exposed (Cloudflare Tunnel only)
+#   - Private network between VMs (vmbr1)
+#   - Admin access via SSH tunnel only
+################################################################################
+
+################################################################################
+# Proxmox Configuration
+################################################################################
+proxmox_endpoint = "https://proxmox.local:8006"
+
+# API Token (recommended over username/password)
+# Create at Proxmox: Datacenter > Permissions > API Tokens
+# Format: user@realm!tokenid=secret-uuid
+# Example: root@pam!terraform=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+# proxmox_api_token = "root@pam!terraform=your-token-secret"  # Use TF_VAR_proxmox_api_token env var
+
+proxmox_insecure = true   # Set to false if using valid SSL certificate
+proxmox_node     = "pve"
+
+# SSH user for Proxmox (used as bastion/jump host)
+# Can be "root" or a dedicated user like "terraform"
+# If using non-root, see docs/PROXMOX_SSH_USER.md for setup
+proxmox_ssh_user = "terraform"
+
+################################################################################
+# VM Configuration - Common
+################################################################################
+vm_name_prefix = "apex-prod"  # Results in: apex-prod-db, apex-prod-web, apex-prod-proxy
+
+# Uncomment to set specific VM IDs
+# vm_id_db    = 100
+# vm_id_web   = 101
+# vm_id_proxy = 102
+
+# Operating System
+os_type    = "almalinux"  # almalinux, rocky, oracle
+os_version = "10"         # 9, 10
+
+# Storage
+storage_pool = "local-lvm"
+
+################################################################################
+# Database VM Hardware
+# Oracle 26ai + APEX 24.2
+################################################################################
+db_cpu_cores      = 4
+db_memory_mb      = 16384   # 16GB minimum for Oracle
+db_disk_size      = "50G"   # Boot disk
+db_data_disk_size = "100G"  # Oracle data files
+
+################################################################################
+# Web VM Hardware
+# Tomcat 9 + ORDS 25.x + Java 21
+################################################################################
+web_cpu_cores = 2
+web_memory_mb = 4096   # 4GB
+web_disk_size = "30G"
+
+################################################################################
+# Proxy VM Hardware
+# Traefik 3.x + Cloudflare Tunnel
+################################################################################
+proxy_cpu_cores = 1
+proxy_memory_mb = 1024  # 1GB
+proxy_disk_size = "20G"
+
+################################################################################
+# Network Configuration
+# IMPORTANT: You must create a private bridge (vmbr1) in Proxmox
+################################################################################
+private_network_bridge  = "vmbr1"           # Private bridge between VMs
+private_network_subnet  = "10.10.100.0/24"  # Internal subnet
+# private_network_gateway = null            # Usually not needed
+
+dns_servers = ["1.1.1.1", "8.8.8.8"]
+
+################################################################################
+# SSH Configuration
+################################################################################
+ssh_user             = "deploy"
+ssh_public_key_path  = "~/.ssh/id_rsa.pub"
+ssh_private_key_path = "~/.ssh/id_rsa"
+
+################################################################################
+# Oracle Database Configuration
+################################################################################
+oracle_version = "26ai"   # 19c, 21c, 23ai, 26ai
+oracle_edition = "free"   # free, xe, ee, se2
+oracle_sid     = "FREE"
+oracle_pdb     = "FREEPDB1"
+oracle_charset = "AL32UTF8"
+
+################################################################################
+# Passwords (Sensitive - use environment variables!)
+################################################################################
+# Set these via environment variables:
+#   export TF_VAR_proxmox_api_token="root@pam!terraform=your-token-secret"
+#   export TF_VAR_oracle_sys_password="YourSecurePassword123"
+#   export TF_VAR_apex_admin_password="YourSecurePassword123"
+#   export TF_VAR_apex_public_user_password="YourSecurePassword123"
+#   export TF_VAR_ords_public_user_password="YourSecurePassword123"
+#   export TF_VAR_cloudflare_tunnel_token="your-tunnel-token"
+#
+# Password requirements (Oracle):
+#   - Minimum 12 characters
+#   - Use only: A-Z, a-z, 0-9, #, $, _, -, .
+#   - Avoid: ! @ % ^ & * ( ) + = \ | ~ [ ] { } ; : ' " , < > / ?
+#
+# Or use Bitwarden with the secret setup script:
+#   ./scripts/secrets/setup.sh --provider bitwarden
+
+################################################################################
+# APEX Configuration
+################################################################################
+apex_version     = "24.2"
+apex_admin_email = "admin@example.com"
+
+################################################################################
+# ORDS Configuration
+################################################################################
+ords_version = "25.1"
+
+################################################################################
+# Tomcat Configuration (ORDS requires Tomcat 9.x)
+################################################################################
+tomcat_version = "9.0.113"
+
+################################################################################
+# Traefik Configuration
+################################################################################
+traefik_version = "3.2.3"
+
+################################################################################
+# Domain (Required)
+################################################################################
+domain = "apex.example.com"  # Your domain pointing to Cloudflare
+
+################################################################################
+# Cloudflare Tunnel (Mandatory)
+# Create tunnel in Cloudflare Zero Trust dashboard:
+#   1. Go to Zero Trust > Access > Tunnels
+#   2. Create tunnel
+#   3. Copy the tunnel token
+################################################################################
+# cloudflare_tunnel_token = "your-tunnel-token"  # Use TF_VAR_cloudflare_tunnel_token
+
+################################################################################
+# Cloudflare Origin Certificate (Optional - for Full strict SSL)
+# Generate at Cloudflare Dashboard > SSL/TLS > Origin Server:
+#   1. Click "Create Certificate"
+#   2. Select RSA (2048) and hostnames (*.domain.com, domain.com)
+#   3. Validity: 15 years recommended
+#   4. Copy the certificate and private key (PEM format)
+#
+# With Origin Certificate: Cloudflare Full (strict) SSL mode
+# Without Origin Certificate: Cloudflare Full (flexible) SSL mode (self-signed)
+################################################################################
+# cloudflare_origin_cert = <<-EOT
+# -----BEGIN CERTIFICATE-----
+# ... your origin certificate ...
+# -----END CERTIFICATE-----
+# EOT
+# cloudflare_origin_key = <<-EOT
+# -----BEGIN PRIVATE KEY-----
+# ... your private key ...
+# -----END PRIVATE KEY-----
+# EOT
+
+################################################################################
+# Misc
+################################################################################
+timezone = "Europe/Budapest"
+
+################################################################################
+# Resource Summary
+################################################################################
+#
+# | VM       | CPU | Memory | Boot Disk | Data Disk |
+# |----------|-----|--------|-----------|-----------|
+# | Database | 4   | 16 GB  | 50 GB     | 100 GB    |
+# | Web      | 2   | 4 GB   | 30 GB     | -         |
+# | Proxy    | 1   | 1 GB   | 20 GB     | -         |
+# | Total    | 7   | 21 GB  |           | 200 GB    |
+#
+################################################################################

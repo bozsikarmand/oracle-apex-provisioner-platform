@@ -43,3 +43,7 @@ apps/api/prisma/*.db-journal
 .terraform.lock.hcl
 *.tfplan
 tfplan
+
+# Bootstrap (SOPS/age encrypted secrets)
+infrastructure/bootstrap/.keys/
+infrastructure/bootstrap/bootstrap.yaml

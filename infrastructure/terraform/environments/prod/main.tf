@@ -218,7 +218,7 @@ module "cloud_init" {
 
 # VM
 module "platform_vm" {
-  source = "../../modules/proxmox-vm"
+  source = "../../../core/terraform/modules/proxmox-vm"
 
   vm_name     = var.hostname
   vm_id       = var.vm_id

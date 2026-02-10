@@ -31,18 +31,18 @@ export function SecretsProviderStep({ onNext, onBack }: SecretsProviderStepProps
 
   const providers = [
     {
+      id: 'openbao' as SecretsProvider,
+      name: 'OpenBao (Recommended)',
+      description: 'Self-hosted secrets manager deployed with the platform. No external dependencies, AppRole authentication.',
+      icon: Key,
+      color: 'blue',
+    },
+    {
       id: 'infisical' as SecretsProvider,
       name: 'Infisical',
       description: 'Cloud-native secrets management with easy setup. Great for teams using Infisical Cloud or self-hosted.',
       icon: Shield,
       color: 'purple',
-    },
-    {
-      id: 'openbao' as SecretsProvider,
-      name: 'OpenBao',
-      description: 'HashiCorp Vault fork with AppRole authentication. Ideal for on-premise or air-gapped deployments.',
-      icon: Key,
-      color: 'blue',
     },
   ];
 
@@ -59,7 +59,7 @@ export function SecretsProviderStep({ onNext, onBack }: SecretsProviderStepProps
         {providers.map((provider) => {
           const Icon = provider.icon;
           const isSelected = selected === provider.id;
-          const colorClasses = {
+          const colorMap = {
             purple: {
               bg: 'bg-purple-100',
               icon: 'text-purple-600',
@@ -72,7 +72,8 @@ export function SecretsProviderStep({ onNext, onBack }: SecretsProviderStepProps
               border: 'border-blue-500',
               ring: 'ring-blue-500',
             },
-          }[provider.color];
+          };
+          const colorClasses = colorMap[provider.color as keyof typeof colorMap];
 
           return (
             <button

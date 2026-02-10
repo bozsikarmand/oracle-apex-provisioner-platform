@@ -1,6 +1,7 @@
 import { SecretProvider } from './types.js';
 import { BitwardenProvider } from './bitwarden.js';
 import { VaultProvider } from './vault.js';
+import { OpenBaoProvider } from './openbao.js';
 import { InfisicalProvider } from './infisical.js';
 import { AWSSecretsManagerProvider } from './aws.js';
 import { AzureKeyVaultProvider } from './azure.js';
@@ -10,6 +11,7 @@ import { DopplerProvider } from './doppler.js';
 
 export * from './types.js';
 export * from './generator.js';
+export { OpenBaoProvider } from './openbao.js';
 export { InfisicalProvider } from './infisical.js';
 export { AWSSecretsManagerProvider } from './aws.js';
 export { AzureKeyVaultProvider } from './azure.js';
@@ -27,6 +29,9 @@ export function getSecretProvider(providerName: string): SecretProvider {
 
     case 'vault':
       return new VaultProvider();
+
+    case 'openbao':
+      return new OpenBaoProvider();
 
     case 'infisical':
       return new InfisicalProvider();
@@ -61,6 +66,11 @@ export function isProviderAvailable(providerName: string): boolean {
 
     case 'vault':
       return !!process.env.VAULT_ADDR && !!process.env.VAULT_TOKEN;
+
+    case 'openbao':
+      // OpenBao availability is checked via DB config, not env vars
+      // Always return true here; actual config validation happens in OpenBaoService
+      return true;
 
     case 'infisical':
       return !!process.env.INFISICAL_CLIENT_ID && !!process.env.INFISICAL_CLIENT_SECRET;
@@ -97,7 +107,7 @@ export function isProviderAvailable(providerName: string): boolean {
  * List all configured providers
  */
 export function getAvailableProviders(): string[] {
-  const providers = ['bitwarden', 'vault', 'infisical', 'aws', 'azure', 'gcp', '1password', 'doppler'];
+  const providers = ['openbao', 'bitwarden', 'vault', 'infisical', 'aws', 'azure', 'gcp', '1password', 'doppler'];
   return providers.filter(isProviderAvailable);
 }
 
@@ -112,6 +122,12 @@ export function getProviderInfo(providerName: string): {
   optionalEnvVars?: string[];
 } {
   const providers: Record<string, ReturnType<typeof getProviderInfo>> = {
+    openbao: {
+      name: 'openbao',
+      displayName: 'OpenBao',
+      description: 'Store secrets in OpenBao (self-hosted, deployed with platform)',
+      requiredEnvVars: [],
+    },
     bitwarden: {
       name: 'bitwarden',
       displayName: 'Bitwarden Secrets Manager',

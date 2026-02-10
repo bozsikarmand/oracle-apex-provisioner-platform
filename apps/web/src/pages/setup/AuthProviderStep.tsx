@@ -66,7 +66,7 @@ export function AuthProviderStep({ onNext, onBack }: AuthProviderStepProps) {
         {providers.map((provider) => {
           const Icon = provider.icon;
           const isSelected = selected === provider.id;
-          const colorClasses = {
+          const colorMap = {
             green: {
               bg: 'bg-green-100',
               icon: 'text-green-600',
@@ -81,7 +81,8 @@ export function AuthProviderStep({ onNext, onBack }: AuthProviderStepProps) {
               ring: 'ring-indigo-500',
               dot: 'bg-indigo-600',
             },
-          }[provider.color];
+          };
+          const colorClasses = colorMap[provider.color as keyof typeof colorMap];
 
           return (
             <button

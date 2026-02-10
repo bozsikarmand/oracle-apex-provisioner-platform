@@ -4,9 +4,14 @@ variable "vm_name" {
 }
 
 variable "vm_id" {
-  description = "Proxmox VM ID"
+  description = "Proxmox VM ID (101-999999999, ID 100 is reserved)"
   type        = number
   default     = null
+
+  validation {
+    condition     = var.vm_id == null || var.vm_id != 100
+    error_message = "VM ID 100 is reserved and cannot be used. Please choose a different ID."
+  }
 }
 
 variable "target_node" {
@@ -30,7 +35,7 @@ variable "tags" {
 variable "os_type" {
   description = "Operating system type: almalinux, rocky, oracle"
   type        = string
-  default     = "oracle"
+  default     = "almalinux"
 
   validation {
     condition     = contains(["almalinux", "rocky", "oracle"], var.os_type)
@@ -41,9 +46,15 @@ variable "os_type" {
 variable "os_version" {
   description = "Operating system version: 9, 10"
   type        = string
-  default     = "9"
+  default     = "10"
+
+  validation {
+    condition     = contains(["9", "10"], var.os_version)
+    error_message = "os_version must be one of: 9, 10"
+  }
 }
 
+# Cloud image URLs
 variable "cloud_image_urls" {
   description = "Cloud image URLs for each OS type and version"
   type        = map(map(string))
@@ -64,7 +75,7 @@ variable "cloud_image_urls" {
 }
 
 variable "clone_template" {
-  description = "VM ID of template to clone from"
+  description = "Name of template to clone from (if using template instead of cloud image)"
   type        = string
   default     = null
 }
@@ -73,7 +84,7 @@ variable "clone_template" {
 variable "cpu_cores" {
   description = "Number of CPU cores"
   type        = number
-  default     = 2
+  default     = 4
 }
 
 variable "cpu_sockets" {
@@ -83,7 +94,7 @@ variable "cpu_sockets" {
 }
 
 variable "cpu_type" {
-  description = "CPU type"
+  description = "CPU type (host for best performance)"
   type        = string
   default     = "host"
 }
@@ -91,7 +102,12 @@ variable "cpu_type" {
 variable "memory_mb" {
   description = "Memory in MB"
   type        = number
-  default     = 2048
+  default     = 4096
+
+  validation {
+    condition     = var.memory_mb >= 1024
+    error_message = "VM requires at least 1GB RAM"
+  }
 }
 
 variable "balloon_memory" {
@@ -108,9 +124,9 @@ variable "storage_pool" {
 }
 
 variable "disk_size" {
-  description = "Boot disk size (e.g., '40G')"
+  description = "Boot disk size (e.g., '100G')"
   type        = string
-  default     = "40G"
+  default     = "100G"
 }
 
 variable "disk_type" {
@@ -137,6 +153,25 @@ variable "disk_iothread" {
   default     = true
 }
 
+# Additional data disk (optional)
+variable "data_disk_enabled" {
+  description = "Create additional data disk"
+  type        = bool
+  default     = false
+}
+
+variable "data_disk_size" {
+  description = "Data disk size (e.g., '200G')"
+  type        = string
+  default     = "200G"
+}
+
+variable "data_disk_storage_pool" {
+  description = "Storage pool for data disk"
+  type        = string
+  default     = null
+}
+
 # Network
 variable "network_bridge" {
   description = "Network bridge"
@@ -145,25 +180,25 @@ variable "network_bridge" {
 }
 
 variable "network_model" {
-  description = "Network model"
+  description = "Network model: virtio, e1000, vmxnet3"
   type        = string
   default     = "virtio"
 }
 
 variable "network_vlan" {
-  description = "VLAN tag"
+  description = "VLAN tag (null for no VLAN)"
   type        = number
   default     = null
 }
 
 variable "ip_address" {
-  description = "Static IP address with CIDR or 'dhcp'"
+  description = "Static IP address with CIDR (e.g., '192.168.1.100/24') or 'dhcp'"
   type        = string
   default     = "dhcp"
 }
 
 variable "gateway" {
-  description = "Gateway IP address"
+  description = "Gateway IP address (required if static IP)"
   type        = string
   default     = null
 }
@@ -199,25 +234,25 @@ variable "cloud_init_user_data" {
 }
 
 variable "cloud_init_datastore" {
-  description = "Datastore for cloud-init snippets"
+  description = "Datastore for cloud-init snippets (must support snippets content type)"
   type        = string
   default     = "local"
 }
 
-variable "cloud_init_file_id" {
-  description = "Pre-existing cloud-init snippet file ID (e.g., local:snippets/vm-cloud-init.yaml). If set, skips uploading."
+variable "cloud_image_datastore" {
+  description = "Datastore for cloud images (must support iso content type)"
+  type        = string
+  default     = "local"
+}
+
+variable "cloud_init_vendor_data" {
+  description = "Cloud-init vendor data (YAML)"
   type        = string
   default     = null
 }
 
-variable "cloud_image_datastore" {
-  description = "Datastore for cloud images"
-  type        = string
-  default     = "local"
-}
-
-variable "cloud_image_file_id" {
-  description = "Pre-existing cloud image file ID (e.g., local:iso/image.img). If set, skips downloading."
+variable "cloud_init_network_data" {
+  description = "Cloud-init network data (YAML)"
   type        = string
   default     = null
 }
@@ -236,9 +271,15 @@ variable "onboot" {
   default     = true
 }
 
-# Startup
+variable "boot_order" {
+  description = "Boot order"
+  type        = string
+  default     = "order=virtio0;net0"
+}
+
+# Startup/Shutdown
 variable "startup_order" {
-  description = "Startup order"
+  description = "Startup order (lower = earlier)"
   type        = number
   default     = 100
 }
@@ -251,33 +292,51 @@ variable "startup_delay" {
 
 # Protection
 variable "protection" {
-  description = "Enable VM protection"
+  description = "Enable VM protection (prevent accidental deletion)"
   type        = bool
   default     = false
 }
 
 # Hugepages
 variable "hugepages" {
-  description = "Enable hugepages"
+  description = "Enable hugepages (2MB, 1GB, or any)"
   type        = string
   default     = ""
+
+  validation {
+    condition     = contains(["any", "2", "1024", ""], var.hugepages)
+    error_message = "hugepages must be: any, 2 (2MB), 1024 (1GB), or empty string to disable"
+  }
 }
 
-# SSH
+# NUMA (if multiple sockets)
+variable "numa" {
+  description = "Enable NUMA"
+  type        = bool
+  default     = false
+}
+
+# SSH jump host (Proxmox server) for accessing VMs on private network
 variable "ssh_jump_host" {
-  description = "SSH jump host for private network access"
+  description = "SSH jump host for accessing VMs on private networks (e.g., root@proxmox-ip)"
   type        = string
   default     = null
 }
 
 variable "ssh_private_key_path" {
-  description = "Path to SSH private key"
+  description = "Path to SSH private key for connecting to VMs"
   type        = string
   default     = "~/.ssh/id_rsa"
 }
 
+variable "ssh_bastion_key_path" {
+  description = "Path to SSH private key for the bastion/jump host (defaults to ssh_private_key_path)"
+  type        = string
+  default     = null
+}
+
 variable "ssh_bastion_user" {
-  description = "SSH user for bastion host"
+  description = "SSH user for the bastion/jump host"
   type        = string
   default     = "root"
 }
