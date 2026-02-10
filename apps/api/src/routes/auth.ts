@@ -82,7 +82,7 @@ authRouter.post('/oidc/token', async (req, res) => {
       });
     }
 
-    if (!user.isActive) {
+    if (!user || !user.isActive) {
       return res.status(401).json({ error: 'Account is disabled' });
     }
 

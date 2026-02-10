@@ -1,4 +1,5 @@
 import * as jose from 'jose';
+import { UserRole } from '@prisma/client';
 import { getConfigService } from './config.js';
 
 /**
@@ -195,20 +196,17 @@ export class OidcService {
   /**
    * Map OIDC roles to application roles
    */
-  mapToAppRole(oidcRoles: string[]): string {
+  mapToAppRole(oidcRoles: string[]): UserRole {
     // Map Keycloak roles to application roles
-    // Priority: admin > operator > viewer
+    // Priority: admin > operator/tenant_admin > viewer/tenant_user
     if (oidcRoles.includes('admin')) {
       return 'ADMIN';
     }
-    if (oidcRoles.includes('operator')) {
-      return 'OPERATOR';
+    if (oidcRoles.includes('operator') || oidcRoles.includes('tenant_admin')) {
+      return 'TENANT_ADMIN';
     }
-    if (oidcRoles.includes('viewer')) {
-      return 'VIEWER';
-    }
-    // Default role
-    return 'VIEWER';
+    // Default role for viewers and unknown roles
+    return 'TENANT_USER';
   }
 
   /**
