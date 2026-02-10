@@ -36,7 +36,7 @@ systemctl start redis
 # Verify
 sleep 2
 if [[ -n "$REDIS_PASSWORD" ]]; then
-    redis-cli -a "$REDIS_PASSWORD" ping 2>/dev/null || echo "Redis started with auth"
+    REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping 2>/dev/null || echo "Redis started with auth"
 else
     redis-cli ping
 fi

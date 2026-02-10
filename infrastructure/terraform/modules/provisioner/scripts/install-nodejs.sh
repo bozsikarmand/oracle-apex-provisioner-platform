@@ -14,8 +14,17 @@ APP_DIR="${APP_DIR:-/opt/apex-provisioner}"
 # Install dependencies
 dnf install -y curl git
 
-# Install Node.js via NodeSource
-curl -fsSL https://rpm.nodesource.com/setup_${NODE_VERSION}.x | bash -
+# Install Node.js via NodeSource (download then verify before executing)
+SETUP_SCRIPT=$(mktemp /tmp/nodesource-setup-XXXXXX.sh)
+curl -fsSL -o "$SETUP_SCRIPT" "https://rpm.nodesource.com/setup_${NODE_VERSION}.x"
+# Verify download succeeded and is non-empty
+if [[ ! -s "$SETUP_SCRIPT" ]]; then
+    echo "ERROR: Failed to download NodeSource setup script"
+    rm -f "$SETUP_SCRIPT"
+    exit 1
+fi
+bash "$SETUP_SCRIPT"
+rm -f "$SETUP_SCRIPT"
 dnf install -y nodejs
 
 # Verify installation

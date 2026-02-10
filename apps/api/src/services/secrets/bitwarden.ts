@@ -1,4 +1,4 @@
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 import { promisify } from 'util';
 import {
   SecretProvider,
@@ -9,7 +9,7 @@ import {
 } from './types.js';
 import { generateTenantSecrets } from './generator.js';
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 /**
  * Bitwarden Secrets Manager provider
@@ -20,14 +20,14 @@ const execAsync = promisify(exec);
 export class BitwardenProvider implements SecretProvider {
   readonly name = 'bitwarden';
 
-  private async runBws(command: string): Promise<string> {
+  private async runBws(args: string[]): Promise<string> {
     const token = process.env.BWS_ACCESS_TOKEN;
     if (!token) {
       throw new Error('BWS_ACCESS_TOKEN environment variable is required');
     }
 
     try {
-      const { stdout } = await execAsync(`bws ${command}`, {
+      const { stdout } = await execFileAsync('bws', args, {
         env: { ...process.env, BWS_ACCESS_TOKEN: token },
       });
       return stdout.trim();
@@ -40,7 +40,7 @@ export class BitwardenProvider implements SecretProvider {
     const projectName = `apex-${tenantName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${tenantId.slice(0, 8)}`;
 
     // Create project
-    const output = await this.runBws(`project create "${projectName}" --output json`);
+    const output = await this.runBws(['project', 'create', projectName, '--output', 'json']);
     const project = JSON.parse(output);
 
     return {
@@ -50,11 +50,11 @@ export class BitwardenProvider implements SecretProvider {
   }
 
   async deleteProject(projectId: string): Promise<void> {
-    await this.runBws(`project delete ${projectId}`);
+    await this.runBws(['project', 'delete', projectId]);
   }
 
   async getSecrets(projectId: string): Promise<SecretValue[]> {
-    const output = await this.runBws(`secret list --project-id ${projectId} --output json`);
+    const output = await this.runBws(['secret', 'list', '--project-id', projectId, '--output', 'json']);
     const secrets = JSON.parse(output);
 
     return secrets.map((s: any) => ({
@@ -80,27 +80,27 @@ export class BitwardenProvider implements SecretProvider {
 
     if (existing !== null) {
       // Get secret ID for update
-      const output = await this.runBws(`secret list --project-id ${projectId} --output json`);
+      const output = await this.runBws(['secret', 'list', '--project-id', projectId, '--output', 'json']);
       const secrets = JSON.parse(output);
       const secret = secrets.find((s: any) => s.key === key);
 
       if (secret) {
-        await this.runBws(`secret edit ${secret.id} --value "${value}"`);
+        await this.runBws(['secret', 'edit', secret.id, '--value', value]);
         return;
       }
     }
 
     // Create new secret
-    await this.runBws(`secret create "${key}" "${value}" --project-id ${projectId}`);
+    await this.runBws(['secret', 'create', key, value, '--project-id', projectId]);
   }
 
   async deleteSecret(projectId: string, key: string): Promise<void> {
-    const output = await this.runBws(`secret list --project-id ${projectId} --output json`);
+    const output = await this.runBws(['secret', 'list', '--project-id', projectId, '--output', 'json']);
     const secrets = JSON.parse(output);
     const secret = secrets.find((s: any) => s.key === key);
 
     if (secret) {
-      await this.runBws(`secret delete ${secret.id}`);
+      await this.runBws(['secret', 'delete', secret.id]);
     }
   }
 
