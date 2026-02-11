@@ -5,7 +5,8 @@ import { prisma } from '../index.js';
 import { TenantProvisioner, getProvisioner } from '../services/terraform/index.js';
 import { ApexProvisioner, getApexProvisioner } from '../services/terraform/apex-provisioner.js';
 import { emitJobLog, emitJobStatus } from '../routes/events.js';
-import { sendJobStatusEmail, isEmailEnabled } from '../services/email.js';
+import { sendJobStatusEmail, sendWorkspaceRequestEmail, isEmailEnabled } from '../services/email.js';
+import { audit } from '../services/audit.js';
 
 // Track running provisioners by job ID for cancellation
 const runningProvisioners = new Map<string, TenantProvisioner>();
@@ -776,6 +777,8 @@ async function handleWorkspaceJob(
         where: { id: workspace.request.id },
         data: { status: 'FAILED' },
       });
+      // Notify requester of failure
+      sendWorkspaceRequestEmail(workspace.request.id, 'FAILED').catch(() => {});
     }
     throw new Error(result.error || 'Workspace provisioning failed');
   }
@@ -790,7 +793,20 @@ async function handleWorkspaceJob(
       where: { id: workspace.request.id },
       data: { status: 'COMPLETED' },
     });
+    // Notify requester that workspace is ready
+    sendWorkspaceRequestEmail(workspace.request.id, 'COMPLETED').catch(() => {});
   }
+
+  // Audit: workspace created
+  await audit(
+    { userId: undefined, userEmail: 'system', ipAddress: 'queue-worker' },
+    {
+      action: 'WORKSPACE_CREATED',
+      resource: 'workspace',
+      resourceId: workspaceId,
+      details: { plan, jobId },
+    }
+  );
 
   return { type, workspaceId, plan, message: 'Workspace provisioned successfully' };
 }

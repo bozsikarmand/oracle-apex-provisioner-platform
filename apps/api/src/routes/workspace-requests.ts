@@ -3,6 +3,7 @@ import { prisma } from '../index.js';
 import { requireRole } from '../middleware/auth.js';
 import { auditRequest } from '../services/audit.js';
 import { getSharedDatabaseService } from '../services/shared-database.js';
+import { sendWorkspaceRequestEmail } from '../services/email.js';
 import { provisioningQueue } from '../queue/index.js';
 import {
   CreateWorkspaceRequestSchema,
@@ -164,6 +165,9 @@ workspaceRequestRouter.post(
           details: { workspaceName: wsRequest.workspaceName, note: data.reviewNote },
         });
 
+        // Send rejection email
+        sendWorkspaceRequestEmail(id, 'REJECTED', data.reviewNote).catch(() => {});
+
         return res.json(updated);
       }
 
@@ -255,6 +259,9 @@ workspaceRequestRouter.post(
           jobId: job.id,
         },
       });
+
+      // Send approval email
+      sendWorkspaceRequestEmail(id, 'APPROVED', data.reviewNote).catch(() => {});
 
       res.json({ request: updated, workspace, job: { id: job.id } });
     } catch (error) {

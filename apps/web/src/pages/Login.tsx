@@ -13,8 +13,10 @@ export default function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { login, loginWithOidc, isAuthenticated } = useAuth();
+  const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [oidcConfig, setOidcConfig] = useState<OidcConfig | null>(null);
@@ -100,13 +102,23 @@ export default function Login() {
     setIsLoading(true);
 
     try {
-      await login(email, password);
+      if (mode === 'register') {
+        await api.register(email, password, name);
+        await login(email, password);
+      } else {
+        await login(email, password);
+      }
       navigate('/');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError(err instanceof Error ? err.message : mode === 'register' ? 'Registration failed' : 'Login failed');
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const switchMode = () => {
+    setMode(mode === 'login' ? 'register' : 'login');
+    setError('');
   };
 
   // Generate PKCE code verifier and challenge
@@ -167,7 +179,9 @@ export default function Login() {
     <div className="min-h-screen flex items-center justify-center bg-gray-100">
       <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
         <h1 className="text-2xl font-bold text-center mb-6">APEX Provisioner</h1>
-        <h2 className="text-lg text-gray-600 text-center mb-8">Sign in to your account</h2>
+        <h2 className="text-lg text-gray-600 text-center mb-8">
+          {mode === 'login' ? 'Sign in to your account' : 'Create a new account'}
+        </h2>
 
         {error && (
           <div className="bg-red-50 text-red-600 p-3 rounded-lg mb-4">
@@ -200,6 +214,22 @@ export default function Login() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === 'register' && (
+            <div>
+              <label htmlFor="name" className="block text-sm font-medium text-gray-700">
+                Name
+              </label>
+              <input
+                id="name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
+          )}
+
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-gray-700">
               Email
@@ -224,8 +254,12 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              minLength={mode === 'register' ? 8 : undefined}
               className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
+            {mode === 'register' && (
+              <p className="text-xs text-gray-400 mt-1">Minimum 8 characters</p>
+            )}
           </div>
 
           <button
@@ -233,9 +267,17 @@ export default function Login() {
             disabled={isLoading}
             className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50"
           >
-            {isLoading ? 'Signing in...' : 'Sign in'}
+            {isLoading ? (mode === 'register' ? 'Creating account...' : 'Signing in...') : (mode === 'register' ? 'Create Account' : 'Sign in')}
           </button>
         </form>
+
+        <p className="mt-4 text-center text-sm text-gray-500">
+          {mode === 'login' ? (
+            <>Don't have an account?{' '}<button onClick={switchMode} className="text-blue-600 hover:text-blue-700 font-medium">Register</button></>
+          ) : (
+            <>Already have an account?{' '}<button onClick={switchMode} className="text-blue-600 hover:text-blue-700 font-medium">Sign in</button></>
+          )}
+        </p>
       </div>
     </div>
   );

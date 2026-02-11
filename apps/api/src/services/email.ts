@@ -200,6 +200,108 @@ This is an automated message from APEX Provisioner.
 }
 
 /**
+ * Send workspace request status notification
+ */
+export async function sendWorkspaceRequestEmail(
+  requestId: string,
+  action: 'APPROVED' | 'REJECTED' | 'COMPLETED' | 'FAILED',
+  reviewNote?: string
+): Promise<void> {
+  if (!transporter || !emailConfig) return;
+
+  try {
+    const request = await prisma.workspaceRequest.findUnique({
+      where: { id: requestId },
+      include: {
+        requester: { select: { email: true, name: true } },
+        workspace: {
+          select: {
+            name: true,
+            sharedDatabase: { select: { ordsBaseUrl: true } },
+          },
+        },
+      },
+    });
+
+    if (!request?.requester?.email) return;
+
+    const statusMessages: Record<string, { emoji: string; subject: string; body: string }> = {
+      APPROVED: {
+        emoji: '✅',
+        subject: `Workspace "${request.workspaceName}" approved`,
+        body: 'Your workspace request has been approved and is being provisioned. You will receive another email when it is ready.',
+      },
+      REJECTED: {
+        emoji: '❌',
+        subject: `Workspace "${request.workspaceName}" rejected`,
+        body: `Your workspace request has been rejected.${reviewNote ? ` Reason: ${reviewNote}` : ''}`,
+      },
+      COMPLETED: {
+        emoji: '🚀',
+        subject: `Workspace "${request.workspaceName}" is ready`,
+        body: `Your workspace has been provisioned and is ready to use.${
+          request.workspace?.sharedDatabase?.ordsBaseUrl
+            ? ` Access it at: ${request.workspace.sharedDatabase.ordsBaseUrl}/${request.workspaceName.toLowerCase()}`
+            : ''
+        }`,
+      },
+      FAILED: {
+        emoji: '⚠️',
+        subject: `Workspace "${request.workspaceName}" provisioning failed`,
+        body: 'Your workspace provisioning has failed. An administrator has been notified and will investigate.',
+      },
+    };
+
+    const msg = statusMessages[action];
+    if (!msg) return;
+
+    const html = `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8">
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; }
+  .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+  .header { background: #1f2937; color: white; padding: 20px; border-radius: 8px 8px 0 0; }
+  .content { background: #f9fafb; padding: 20px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px; }
+  .detail { margin: 10px 0; }
+  .label { color: #6b7280; font-size: 12px; text-transform: uppercase; }
+  .value { font-weight: 500; }
+  .footer { text-align: center; margin-top: 20px; color: #9ca3af; font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="header"><h1 style="margin: 0; font-size: 18px;">APEX Provisioner</h1></div>
+    <div class="content">
+      <p>Hi ${escapeHtml(request.requester.name)},</p>
+      <p>${escapeHtml(msg.body)}</p>
+      <div class="detail"><div class="label">Workspace</div><div class="value">${escapeHtml(request.workspaceName)}</div></div>
+      <div class="detail"><div class="label">Plan</div><div class="value">${request.plan}</div></div>
+      ${reviewNote ? `<div class="detail"><div class="label">Note</div><div class="value">${escapeHtml(reviewNote)}</div></div>` : ''}
+    </div>
+    <div class="footer"><p>This is an automated message from APEX Provisioner.</p></div>
+  </div>
+</body>
+</html>`.trim();
+
+    const text = `Hi ${request.requester.name},\n\n${msg.body}\n\nWorkspace: ${request.workspaceName}\nPlan: ${request.plan}\n${reviewNote ? `Note: ${reviewNote}\n` : ''}\nThis is an automated message from APEX Provisioner.`;
+
+    await transporter.sendMail({
+      from: emailConfig.from,
+      to: request.requester.email,
+      subject: `${msg.emoji} ${msg.subject}`,
+      text,
+      html,
+    });
+
+    console.log(`Workspace email sent to ${request.requester.email}: ${action}`);
+  } catch (err) {
+    console.error('Failed to send workspace email:', err);
+  }
+}
+
+/**
  * Escape HTML special characters
  */
 function escapeHtml(text: string): string {

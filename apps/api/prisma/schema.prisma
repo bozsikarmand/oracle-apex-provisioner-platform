@@ -258,8 +258,10 @@ enum AuditAction {
 
   // Workspaces
   WORKSPACE_CREATED
+  WORKSPACE_ACTIVATED
   WORKSPACE_SUSPENDED
   WORKSPACE_DESTROYED
+  WORKSPACE_UPDATED
 }
 
 // Resource inventory for tracking provisioned VMs

@@ -171,6 +171,13 @@ workspaceRouter.post(
       const provisioner = getWorkspaceProvisioner();
       await provisioner.activate(workspace.id);
 
+      await auditRequest(req, {
+        action: 'WORKSPACE_ACTIVATED',
+        resource: 'workspace',
+        resourceId: workspace.id,
+        details: { name: workspace.name },
+      });
+
       res.json({ message: 'Workspace activated' });
     } catch (error) {
       console.error('Failed to activate workspace:', error);
@@ -283,6 +290,13 @@ workspaceRouter.patch('/:id/subdomain', async (req: Request, res: Response) => {
     const updated = await prisma.workspace.update({
       where: { id: workspace.id },
       data: { customSubdomain: subdomain || null },
+    });
+
+    await auditRequest(req, {
+      action: 'WORKSPACE_UPDATED',
+      resource: 'workspace',
+      resourceId: workspace.id,
+      details: { name: workspace.name, subdomain: subdomain || null },
     });
 
     res.json(updated);

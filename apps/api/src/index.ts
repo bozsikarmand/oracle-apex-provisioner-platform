@@ -17,6 +17,7 @@ import { proxmoxRouter } from './routes/proxmox.js';
 import { sharedDatabaseRouter } from './routes/shared-databases.js';
 import { workspaceRequestRouter } from './routes/workspace-requests.js';
 import { workspaceRouter } from './routes/workspaces.js';
+import { getSubdomainService } from './services/subdomain.js';
 import { authenticate } from './middleware/auth.js';
 import { initializeEmail } from './services/email.js';
 import { apiRateLimit, authRateLimit } from './middleware/rateLimit.js';
@@ -60,6 +61,16 @@ app.use('/api/proxmox', authenticate, apiRateLimit, proxmoxRouter);
 app.use('/api/shared-databases', authenticate, apiRateLimit, sharedDatabaseRouter);
 app.use('/api/workspace-requests', authenticate, apiRateLimit, workspaceRequestRouter);
 app.use('/api/workspaces', authenticate, apiRateLimit, workspaceRouter);
+
+// Traefik dynamic config endpoint (public — polled by Traefik HTTP provider)
+app.get('/api/traefik/config', async (_req, res) => {
+  try {
+    const config = await getSubdomainService().generateTraefikConfig();
+    res.json(config);
+  } catch {
+    res.status(500).json({ http: { routers: {}, services: {} } });
+  }
+});
 
 // Error handler
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
