@@ -1,6 +1,6 @@
 import { Routes, Route, Link, Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Home, Users, Briefcase, Settings as SettingsIcon, Server, LogOut, UserCircle, UserCog, FileText, Activity, Rocket, Loader2 } from 'lucide-react';
+import { Home, Users, Briefcase, Settings as SettingsIcon, Server, LogOut, UserCircle, UserCog, FileText, Activity, Rocket, Loader2, Database, ClipboardList, LayoutDashboard, Plus } from 'lucide-react';
 import { useAuth } from './lib/auth';
 import { api } from './lib/api';
 import Dashboard from './pages/Dashboard';
@@ -12,6 +12,10 @@ import UsersPage from './pages/Users';
 import AuditLog from './pages/AuditLog';
 import Monitoring from './pages/Monitoring';
 import ApexDeployment from './pages/ApexDeployment';
+import SharedDatabases from './pages/SharedDatabases';
+import WorkspaceRequests from './pages/WorkspaceRequests';
+import WorkspaceOrder from './pages/WorkspaceOrder';
+import MyWorkspaces from './pages/MyWorkspaces';
 import Login from './pages/Login';
 import Setup from './pages/Setup';
 
@@ -20,7 +24,7 @@ interface SetupStatus {
 }
 
 function App() {
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, isAdmin, isLoading: authLoading } = useAuth();
 
   // Check setup status
   const { data: setupStatus, isLoading: setupLoading } = useQuery<SetupStatus>({
@@ -74,14 +78,22 @@ function App() {
         </div>
         <nav className="mt-4 flex-1">
           <NavLink to="/" icon={<Home size={20} />} label="Dashboard" />
-          <NavLink to="/tenants" icon={<Users size={20} />} label="Tenants" />
-          <NavLink to="/apex" icon={<Rocket size={20} />} label="APEX Deploy" />
-          <NavLink to="/jobs" icon={<Briefcase size={20} />} label="Jobs" />
-          <NavLink to="/resources" icon={<Server size={20} />} label="Resources" />
-          <NavLink to="/users" icon={<UserCog size={20} />} label="Users" />
-          <NavLink to="/audit" icon={<FileText size={20} />} label="Audit Log" />
-          <NavLink to="/monitoring" icon={<Activity size={20} />} label="Monitoring" />
-          <NavLink to="/settings" icon={<SettingsIcon size={20} />} label="Settings" />
+          <NavLink to="/my-workspaces" icon={<LayoutDashboard size={20} />} label="My Workspaces" />
+          {isAdmin && (
+            <>
+              <div className="px-4 pt-4 pb-1 text-xs font-semibold text-gray-500 uppercase">Admin</div>
+              <NavLink to="/shared-databases" icon={<Database size={20} />} label="Shared Databases" />
+              <NavLink to="/workspace-requests" icon={<ClipboardList size={20} />} label="Requests" />
+              <NavLink to="/tenants" icon={<Users size={20} />} label="Tenants" />
+              <NavLink to="/apex" icon={<Rocket size={20} />} label="APEX Deploy" />
+              <NavLink to="/jobs" icon={<Briefcase size={20} />} label="Jobs" />
+              <NavLink to="/resources" icon={<Server size={20} />} label="Resources" />
+              <NavLink to="/users" icon={<UserCog size={20} />} label="Users" />
+              <NavLink to="/audit" icon={<FileText size={20} />} label="Audit Log" />
+              <NavLink to="/monitoring" icon={<Activity size={20} />} label="Monitoring" />
+              <NavLink to="/settings" icon={<SettingsIcon size={20} />} label="Settings" />
+            </>
+          )}
         </nav>
         <UserMenu />
       </aside>
@@ -90,6 +102,10 @@ function App() {
       <main className="flex-1 p-8 bg-gray-50">
         <Routes>
           <Route path="/" element={<Dashboard />} />
+          <Route path="/my-workspaces" element={<MyWorkspaces />} />
+          <Route path="/new-workspace" element={<WorkspaceOrder />} />
+          <Route path="/shared-databases" element={<SharedDatabases />} />
+          <Route path="/workspace-requests" element={<WorkspaceRequests />} />
           <Route path="/tenants" element={<Tenants />} />
           <Route path="/apex" element={<ApexDeployment />} />
           <Route path="/jobs" element={<Jobs />} />

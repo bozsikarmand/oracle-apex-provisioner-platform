@@ -1,0 +1,44 @@
+-- Drop workspace schema user(s)
+-- Executed as SYSDBA via oracledb thin client
+-- Parameters: schema_name
+--
+-- For LITE workspaces, drops only the main schema.
+-- For FULL workspaces, also drops {schema_name}_LIB and {schema_name}_LIB_LOG.
+--
+-- WorkspaceProvisioner executes each DROP as a separate PL/SQL block:
+--
+-- Main schema:
+-- BEGIN
+--     EXECUTE IMMEDIATE 'DROP USER ' || :schema_name || ' CASCADE';
+-- EXCEPTION
+--     WHEN OTHERS THEN
+--         IF SQLCODE = -1918 THEN
+--             NULL; -- User does not exist, ignore
+--         ELSE
+--             RAISE;
+--         END IF;
+-- END;
+--
+-- LIB schema (FULL plan only):
+-- BEGIN
+--     EXECUTE IMMEDIATE 'DROP USER ' || :schema_name || '_LIB CASCADE';
+-- EXCEPTION
+--     WHEN OTHERS THEN
+--         IF SQLCODE = -1918 THEN
+--             NULL;
+--         ELSE
+--             RAISE;
+--         END IF;
+-- END;
+--
+-- LIB_LOG schema (FULL plan only):
+-- BEGIN
+--     EXECUTE IMMEDIATE 'DROP USER ' || :schema_name || '_LIB_LOG CASCADE';
+-- EXCEPTION
+--     WHEN OTHERS THEN
+--         IF SQLCODE = -1918 THEN
+--             NULL;
+--         ELSE
+--             RAISE;
+--         END IF;
+-- END;

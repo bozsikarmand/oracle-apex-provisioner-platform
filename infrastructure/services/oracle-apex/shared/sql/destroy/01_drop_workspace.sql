@@ -1,0 +1,21 @@
+-- Remove APEX workspace
+-- Executed as SYSDBA via oracledb thin client
+-- Parameters: workspace_name
+--
+-- WorkspaceProvisioner executes this as a single PL/SQL block:
+--
+-- BEGIN
+--     APEX_INSTANCE_ADMIN.REMOVE_WORKSPACE(
+--         p_workspace      => :workspace_name,
+--         p_drop_users     => 'N',
+--         p_drop_tablespaces => 'N'
+--     );
+--     COMMIT;
+-- EXCEPTION
+--     WHEN OTHERS THEN
+--         IF SQLCODE = -20987 THEN
+--             NULL; -- Workspace does not exist, ignore
+--         ELSE
+--             RAISE;
+--         END IF;
+-- END;

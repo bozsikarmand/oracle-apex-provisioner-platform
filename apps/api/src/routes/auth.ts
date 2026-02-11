@@ -176,7 +176,7 @@ authRouter.post('/register', async (req, res) => {
         email: data.email,
         password: hashedPassword,
         name: data.name,
-        role: isFirstUser ? 'ADMIN' : 'TENANT_USER',
+        role: isFirstUser ? 'ADMIN' : 'WORKSPACE_OWNER',
       },
       select: {
         id: true,

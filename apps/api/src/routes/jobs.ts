@@ -144,7 +144,7 @@ jobRouter.post('/:id/retry', async (req, res) => {
       return res.status(400).json({ error: 'Only failed or cancelled jobs can be retried' });
     }
 
-    if (!job.tenant || job.tenant.status === 'DELETED') {
+    if (job.tenantId && (!job.tenant || job.tenant.status === 'DELETED')) {
       return res.status(400).json({ error: 'Tenant no longer exists' });
     }
 

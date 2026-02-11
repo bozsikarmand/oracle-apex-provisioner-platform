@@ -26,6 +26,7 @@
     "jose": "^5.10.0",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^6.9.16",
+    "oracledb": "^6.7.0",
     "undici": "^6.23.0",
     "zod": "^3.24.1"
   },

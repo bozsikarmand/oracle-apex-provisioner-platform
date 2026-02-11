@@ -1,0 +1,34 @@
+-- Create workspace schema user
+-- Executed as SYSDBA via oracledb thin client
+-- Bind variables: :schema_name, :schema_password
+--
+-- NOTE: This SQL is executed statement-by-statement by WorkspaceProvisioner.
+-- The PL/SQL block and GRANT statements are separate execute() calls.
+
+-- Step 1: Create user (PL/SQL block)
+-- WorkspaceProvisioner calls this as a single execute():
+--
+-- DECLARE
+--     v_count NUMBER;
+-- BEGIN
+--     SELECT COUNT(*) INTO v_count FROM dba_users WHERE username = :schema_name;
+--     IF v_count = 0 THEN
+--         EXECUTE IMMEDIATE 'CREATE USER ' || :schema_name || ' IDENTIFIED BY "' || :schema_password || '"';
+--         EXECUTE IMMEDIATE 'ALTER USER ' || :schema_name || ' DEFAULT TABLESPACE USERS QUOTA UNLIMITED ON USERS';
+--     ELSE
+--         EXECUTE IMMEDIATE 'ALTER USER ' || :schema_name || ' IDENTIFIED BY "' || :schema_password || '"';
+--     END IF;
+-- END;
+
+-- Step 2: Grant privileges (individual GRANT statements)
+-- GRANT CONNECT TO {schema_name}
+-- GRANT RESOURCE TO {schema_name}
+-- GRANT CREATE VIEW TO {schema_name}
+-- GRANT CREATE SEQUENCE TO {schema_name}
+-- GRANT CREATE PROCEDURE TO {schema_name}
+-- GRANT CREATE TRIGGER TO {schema_name}
+-- GRANT CREATE TABLE TO {schema_name}
+-- GRANT CREATE TYPE TO {schema_name}
+-- GRANT CREATE SYNONYM TO {schema_name}
+-- GRANT CREATE SESSION TO {schema_name}
+-- GRANT UNLIMITED TABLESPACE TO {schema_name}

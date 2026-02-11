@@ -1,0 +1,25 @@
+-- Create APEX workspace mapped to the schema
+-- Executed as SYSDBA via oracledb thin client
+-- Parameters: workspace_name, schema_name
+--
+-- WorkspaceProvisioner executes this as a single PL/SQL block:
+--
+-- DECLARE
+--     v_workspace_id NUMBER;
+-- BEGIN
+--     BEGIN
+--         SELECT workspace_id INTO v_workspace_id
+--         FROM apex_workspaces
+--         WHERE workspace = :workspace_name;
+--         -- Workspace already exists, skip
+--     EXCEPTION
+--         WHEN NO_DATA_FOUND THEN
+--             APEX_INSTANCE_ADMIN.ADD_WORKSPACE(
+--                 p_workspace_id   => NULL,
+--                 p_workspace      => :workspace_name,
+--                 p_primary_schema => :schema_name,
+--                 p_additional_schemas => NULL
+--             );
+--     END;
+--     COMMIT;
+-- END;

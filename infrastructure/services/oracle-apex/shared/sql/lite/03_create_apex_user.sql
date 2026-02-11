@@ -1,0 +1,39 @@
+-- Create APEX developer user in the workspace
+-- Executed as SYSDBA via oracledb thin client
+-- Parameters: workspace_name, schema_name, admin_email, admin_password
+--
+-- WorkspaceProvisioner executes this as a single PL/SQL block:
+--
+-- DECLARE
+--     v_workspace_id NUMBER;
+-- BEGIN
+--     SELECT workspace_id INTO v_workspace_id
+--     FROM apex_workspaces
+--     WHERE workspace = :workspace_name;
+--
+--     APEX_UTIL.SET_SECURITY_GROUP_ID(v_workspace_id);
+--
+--     BEGIN
+--         APEX_UTIL.CREATE_USER(
+--             p_user_name                    => 'ADMIN',
+--             p_email_address                => :admin_email,
+--             p_web_password                 => :admin_password,
+--             p_developer_privs              => 'ADMIN:CREATE:DATA_LOADER:EDIT:HELP:MONITOR:SQL',
+--             p_default_schema               => :schema_name,
+--             p_change_password_on_first_use => 'N',
+--             p_account_locked               => 'N'
+--         );
+--     EXCEPTION
+--         WHEN OTHERS THEN
+--             IF SQLCODE = -20001 THEN
+--                 APEX_UTIL.RESET_PASSWORD(
+--                     p_user_name    => 'ADMIN',
+--                     p_new_password => :admin_password
+--                 );
+--             ELSE
+--                 RAISE;
+--             END IF;
+--     END;
+--
+--     COMMIT;
+-- END;

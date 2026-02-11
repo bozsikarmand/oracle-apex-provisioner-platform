@@ -3,6 +3,9 @@ import { z } from 'zod';
 // Re-export APEX deployment schemas
 export * from './apex.js';
 
+// Re-export workspace/shared hosting schemas
+export * from './workspace.js';
+
 // Tenant schemas
 export const TenantStatusEnum = z.enum(['PENDING', 'ACTIVE', 'SUSPENDED', 'DELETED']);
 export type TenantStatus = z.infer<typeof TenantStatusEnum>;
@@ -54,6 +57,10 @@ export const JobTypeEnum = z.enum([
   'APEX_DEPLOY_WEB',
   'APEX_CONFIGURE',
   'APEX_DESTROY',
+  // Shared workspace provisioning
+  'WORKSPACE_PROVISION_LITE',
+  'WORKSPACE_PROVISION_FULL',
+  'WORKSPACE_DESTROY',
 ]);
 export type JobType = z.infer<typeof JobTypeEnum>;
 
@@ -68,7 +75,7 @@ export const JobStatusEnum = z.enum([
 export type JobStatus = z.infer<typeof JobStatusEnum>;
 
 export const CreateJobSchema = z.object({
-  tenantId: z.string(),
+  tenantId: z.string().optional(),
   type: JobTypeEnum,
   input: z.record(z.unknown()).optional(),
 });
@@ -76,7 +83,7 @@ export type CreateJobInput = z.infer<typeof CreateJobSchema>;
 
 export const JobSchema = z.object({
   id: z.string(),
-  tenantId: z.string(),
+  tenantId: z.string().nullable(),
   type: JobTypeEnum,
   status: JobStatusEnum,
   input: z.record(z.unknown()).nullable(),

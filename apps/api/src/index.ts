@@ -14,6 +14,9 @@ import { backupRouter } from './routes/backup.js';
 import { apexRouter } from './routes/apex.js';
 import { setupRouter } from './routes/setup.js';
 import { proxmoxRouter } from './routes/proxmox.js';
+import { sharedDatabaseRouter } from './routes/shared-databases.js';
+import { workspaceRequestRouter } from './routes/workspace-requests.js';
+import { workspaceRouter } from './routes/workspaces.js';
 import { authenticate } from './middleware/auth.js';
 import { initializeEmail } from './services/email.js';
 import { apiRateLimit, authRateLimit } from './middleware/rateLimit.js';
@@ -52,6 +55,11 @@ app.use('/api/resources', authenticate, apiRateLimit, resourceRouter);
 app.use('/api/backup', authenticate, backupRouter);
 app.use('/api/apex', authenticate, apiRateLimit, apexRouter);
 app.use('/api/proxmox', authenticate, apiRateLimit, proxmoxRouter);
+
+// Shared APEX hosting routes (Phase 2)
+app.use('/api/shared-databases', authenticate, apiRateLimit, sharedDatabaseRouter);
+app.use('/api/workspace-requests', authenticate, apiRateLimit, workspaceRequestRouter);
+app.use('/api/workspaces', authenticate, apiRateLimit, workspaceRouter);
 
 // Error handler
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

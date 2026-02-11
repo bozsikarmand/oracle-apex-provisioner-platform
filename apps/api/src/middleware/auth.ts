@@ -153,3 +153,31 @@ export function requireTenantAccess(req: Request, res: Response, next: NextFunct
 
   return res.status(403).json({ error: 'Access denied to this tenant' });
 }
+
+// Require workspace access (owner of the workspace or admin)
+export async function requireWorkspaceAccess(req: Request, res: Response, next: NextFunction) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Not authenticated' });
+  }
+
+  // Admins can access any workspace
+  if (req.user.role === 'ADMIN') {
+    return next();
+  }
+
+  // Check if user owns the workspace
+  const workspaceId = (req.params.workspaceId || req.params.id) as string | undefined;
+  if (workspaceId) {
+    const { prisma } = await import('../index.js');
+    const workspace = await prisma.workspace.findUnique({
+      where: { id: workspaceId as string },
+      select: { ownerId: true },
+    });
+
+    if (workspace && workspace.ownerId === req.user.userId) {
+      return next();
+    }
+  }
+
+  return res.status(403).json({ error: 'Access denied to this workspace' });
+}

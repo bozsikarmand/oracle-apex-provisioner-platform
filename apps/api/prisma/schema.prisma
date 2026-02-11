@@ -46,8 +46,11 @@ enum TenantStatus {
 // Job represents a provisioning task
 model Job {
   id        String   @id @default(cuid())
-  tenantId  String
-  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  tenantId  String?
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+
+  // Optional link to workspace (for shared workspace jobs)
+  workspaceId String?
 
   type      JobType
   status    JobStatus @default(PENDING)
@@ -86,6 +89,10 @@ enum JobType {
   APEX_DEPLOY_WEB      // APEX Web only (Tomcat + ORDS)
   APEX_CONFIGURE       // Configure existing components
   APEX_DESTROY         // Destroy APEX infrastructure
+  // Shared workspace provisioning
+  WORKSPACE_PROVISION_LITE   // Create schema + basic APEX workspace
+  WORKSPACE_PROVISION_FULL   // Above + LIB/LIB_LOG + Java + PL/SQL packages
+  WORKSPACE_DESTROY          // Drop schema + remove APEX workspace
 }
 
 enum JobStatus {
@@ -123,7 +130,9 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  sessions  Session[]
+  sessions           Session[]
+  workspaces         Workspace[]
+  workspaceRequests  WorkspaceRequest[]
 
   @@index([tenantId])
   @@index([oidcSubject])
@@ -131,9 +140,10 @@ model User {
 }
 
 enum UserRole {
-  ADMIN        // Platform admin - full access
-  TENANT_ADMIN // Tenant admin - manage own tenant
-  TENANT_USER  // Tenant user - view only
+  ADMIN           // Platform admin - full access
+  TENANT_ADMIN    // Tenant admin - manage own tenant
+  TENANT_USER     // Tenant user - view only
+  WORKSPACE_OWNER // Self-service user who owns workspace(s) on shared DBs
 }
 
 // Session for JWT refresh tokens
@@ -234,6 +244,22 @@ enum AuditAction {
   SETUP_COMPLETED
   SETUP_STEP_COMPLETED
   CONFIG_UPDATED
+
+  // Shared Database
+  SHARED_DB_CREATED
+  SHARED_DB_UPDATED
+  SHARED_DB_DELETED
+  SHARED_DB_VALIDATED
+
+  // Workspace Requests
+  WORKSPACE_REQUESTED
+  WORKSPACE_APPROVED
+  WORKSPACE_REJECTED
+
+  // Workspaces
+  WORKSPACE_CREATED
+  WORKSPACE_SUSPENDED
+  WORKSPACE_DESTROYED
 }
 
 // Resource inventory for tracking provisioned VMs
@@ -468,4 +494,150 @@ model SystemConfig {
   updatedAt DateTime @updatedAt
 
   @@map("system_config")
+}
+
+// ============================================
+// Shared APEX Hosting (Phase 2)
+// ============================================
+
+enum WorkspacePlan {
+  LITE // Empty workspace + schema + basic privileges
+  FULL // LIB/LIB_LOG schemas, Java classes, 13 PL/SQL packages, audit triggers
+}
+
+enum WorkspaceRequestStatus {
+  PENDING      // Awaiting admin review
+  APPROVED     // Admin approved, provisioning queued
+  PROVISIONING // Workspace is being created
+  REJECTED     // Admin rejected
+  COMPLETED    // Provisioning finished
+  FAILED       // Provisioning failed
+}
+
+enum WorkspaceStatus {
+  CREATING
+  ACTIVE
+  SUSPENDED
+  DESTROYING
+  DESTROYED
+  ERROR
+}
+
+enum SharedDatabaseStatus {
+  PENDING     // Just registered, not yet validated
+  VALIDATING  // Connection test in progress
+  ACTIVE      // Ready for workspaces
+  FULL        // At capacity (maxWorkspaces reached)
+  MAINTENANCE // Temporarily unavailable
+  ERROR       // Connection or other error
+}
+
+// An Oracle Database designated as a shared host for multi-tenant APEX workspaces
+model SharedDatabase {
+  id              String               @id @default(cuid())
+
+  name            String
+  description     String?
+
+  // Oracle connection details
+  hostname        String
+  port            Int                  @default(1521)
+  serviceName     String               @default("FREEPDB1")
+
+  // Admin credentials stored in SecretProvider
+  secretProvider  String               @default("openbao")
+  secretPath      String?
+
+  // ORDS endpoint for workspace access URLs
+  ordsBaseUrl     String?
+
+  // Capacity management
+  maxWorkspaces   Int                  @default(50)
+
+  // Optional link to platform-managed resource
+  tenantId        String?
+  resourceId      String?
+
+  // Oracle version metadata
+  oracleVersion   String?
+  apexVersion     String?
+
+  status          SharedDatabaseStatus @default(PENDING)
+
+  lastCheckedAt   DateTime?
+  lastError       String?
+
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  workspaces      Workspace[]
+
+  @@map("shared_databases")
+}
+
+// A workspace on a shared database, owned by a user
+model Workspace {
+  id                String           @id @default(cuid())
+
+  sharedDatabaseId  String
+  sharedDatabase    SharedDatabase   @relation(fields: [sharedDatabaseId], references: [id])
+
+  ownerId           String
+  owner             User             @relation(fields: [ownerId], references: [id])
+
+  // Workspace identity
+  name              String
+  schemaName        String
+  plan              WorkspacePlan    @default(LITE)
+
+  // Access URL: path-based default, optional custom subdomain
+  customSubdomain   String?          @unique
+
+  status            WorkspaceStatus  @default(CREATING)
+
+  adminEmail        String
+
+  provisionJobId    String?
+
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  request           WorkspaceRequest?
+
+  @@unique([sharedDatabaseId, name])
+  @@unique([sharedDatabaseId, schemaName])
+  @@index([ownerId])
+  @@index([sharedDatabaseId])
+  @@map("workspaces")
+}
+
+// Admin approval queue for workspace requests
+model WorkspaceRequest {
+  id                 String                 @id @default(cuid())
+
+  requesterId        String
+  requester          User                   @relation(fields: [requesterId], references: [id])
+
+  workspaceName      String
+  plan               WorkspacePlan          @default(LITE)
+  sharedDatabaseId   String?
+
+  requestedSubdomain String?
+
+  // Admin review
+  status             WorkspaceRequestStatus @default(PENDING)
+  reviewedById       String?
+  reviewedAt         DateTime?
+  reviewNote         String?
+
+  // Link to created workspace
+  workspaceId        String?                @unique
+  workspace          Workspace?             @relation(fields: [workspaceId], references: [id])
+
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  @@index([requesterId])
+  @@index([status])
+  @@map("workspace_requests")
 }

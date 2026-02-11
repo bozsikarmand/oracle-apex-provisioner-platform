@@ -22,9 +22,14 @@ eventsRouter.get('/jobs/:jobId/logs', async (req: Request, res: Response) => {
     return res.status(404).json({ error: 'Job not found' });
   }
 
-  // Check access (admin or tenant member)
-  if (req.user?.role !== 'ADMIN' && req.user?.tenantId !== job.tenantId) {
-    return res.status(403).json({ error: 'Access denied' });
+  // Check access (admin, tenant member, or workspace owner)
+  if (req.user?.role !== 'ADMIN') {
+    if (job.tenantId && req.user?.tenantId !== job.tenantId) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+    if (!job.tenantId && req.user?.role !== 'WORKSPACE_OWNER') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
   }
 
   // Setup SSE headers

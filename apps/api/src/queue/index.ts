@@ -76,7 +76,30 @@ export const provisioningWorker = new Worker<ProvisioningJobData>(
     emitJobStatus(jobId, 'RUNNING');
 
     try {
-      // Get tenant configuration
+      // Handle workspace jobs (no tenant required)
+      if (['WORKSPACE_PROVISION_LITE', 'WORKSPACE_PROVISION_FULL', 'WORKSPACE_DESTROY'].includes(type)) {
+        const result = await handleWorkspaceJob(type, jobId, job.data.input);
+
+        await prisma.job.update({
+          where: { id: jobId },
+          data: {
+            status: 'COMPLETED',
+            completedAt: new Date(),
+            output: result as Prisma.InputJsonValue,
+          },
+        });
+
+        await addJobLog(jobId, 'INFO', 'Job completed successfully');
+        emitJobStatus(jobId, 'COMPLETED');
+
+        if (isEmailEnabled()) {
+          await sendJobStatusEmail(jobId, 'COMPLETED');
+        }
+
+        return result;
+      }
+
+      // Get tenant configuration (required for tenant-based jobs)
       const tenant = await prisma.tenant.findUnique({
         where: { id: tenantId },
       });
@@ -694,5 +717,82 @@ provisioningWorker.on('completed', (job) => {
 provisioningWorker.on('failed', (job, err) => {
   console.error(`Job ${job?.id} failed:`, err.message);
 });
+
+/**
+ * Handle workspace provisioning/destruction jobs
+ */
+async function handleWorkspaceJob(
+  type: string,
+  jobId: string,
+  input?: Record<string, unknown>
+): Promise<Record<string, unknown>> {
+  const { getWorkspaceProvisioner } = await import('../services/workspace-provisioner.js');
+  const provisioner = getWorkspaceProvisioner();
+
+  const workspaceId = input?.workspaceId as string;
+  if (!workspaceId) {
+    throw new Error('workspaceId is required for workspace jobs');
+  }
+
+  if (type === 'WORKSPACE_DESTROY') {
+    await provisioner.destroy(workspaceId, async (level, message) => {
+      await addJobLog(jobId, level, message);
+    });
+
+    // Update related request status
+    const workspace = await prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      include: { request: true },
+    });
+    if (workspace?.request) {
+      await prisma.workspaceRequest.update({
+        where: { id: workspace.request.id },
+        data: { status: 'COMPLETED' },
+      });
+    }
+
+    return { type, workspaceId, message: 'Workspace destroyed' };
+  }
+
+  // Provision (LITE or FULL)
+  const plan = (input?.plan as string) === 'FULL' ? 'FULL' as const : 'LITE' as const;
+  const result = await provisioner.provision({
+    jobId,
+    workspaceId,
+    plan,
+    onLog: async (level, message) => {
+      await addJobLog(jobId, level, message);
+    },
+  });
+
+  if (!result.success) {
+    // Update request status to FAILED
+    const workspace = await prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      include: { request: true },
+    });
+    if (workspace?.request) {
+      await prisma.workspaceRequest.update({
+        where: { id: workspace.request.id },
+        data: { status: 'FAILED' },
+      });
+    }
+    throw new Error(result.error || 'Workspace provisioning failed');
+  }
+
+  // Update request status to COMPLETED
+  const workspace = await prisma.workspace.findUnique({
+    where: { id: workspaceId },
+    include: { request: true },
+  });
+  if (workspace?.request) {
+    await prisma.workspaceRequest.update({
+      where: { id: workspace.request.id },
+      data: { status: 'COMPLETED' },
+    });
+  }
+
+  return { type, workspaceId, plan, message: 'Workspace provisioned successfully' };
+}
 
 export { addJobLog };
