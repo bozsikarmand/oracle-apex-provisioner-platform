@@ -38,10 +38,10 @@ fi
 
 echo "Loading secrets from SOPS-encrypted bootstrap..."
 
-BOOTSTRAP_SECRETS=$(sops --decrypt "$BOOTSTRAP_ENC")
+BOOTSTRAP_SECRETS=$(sops --decrypt --output-type json "$BOOTSTRAP_ENC")
 
 boot_get() {
-  echo "$BOOTSTRAP_SECRETS" | yq -r ".$1 // empty"
+  echo "$BOOTSTRAP_SECRETS" | jq -r ".$1 // \"\""
 }
 
 export TF_VAR_proxmox_api_token="$(boot_get proxmox_api_token)"

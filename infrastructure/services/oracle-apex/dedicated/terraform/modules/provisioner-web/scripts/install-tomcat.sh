@@ -205,16 +205,13 @@ rm -rf "$TOMCAT_HOME/webapps/host-manager"
 rm -rf "$TOMCAT_HOME/webapps/manager"
 rm -rf "$TOMCAT_HOME/webapps/ROOT"
 
-# Create minimal ROOT webapp
+# Create minimal ROOT webapp (placeholder — overwritten by setup-static-files.sh if landing page enabled)
 mkdir -p "$TOMCAT_HOME/webapps/ROOT"
 cat > "$TOMCAT_HOME/webapps/ROOT/index.html" << 'EOF'
 <!DOCTYPE html>
 <html>
-<head><title>Oracle APEX</title></head>
-<body>
-<script>window.location.href='/ords/apex';</script>
-<p>Redirecting to <a href="/ords/apex">Oracle APEX</a>...</p>
-</body>
+<head><title>Service</title></head>
+<body><p>OK</p></body>
 </html>
 EOF
 

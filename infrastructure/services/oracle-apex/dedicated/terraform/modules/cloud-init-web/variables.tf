@@ -45,6 +45,12 @@ variable "proxy_vm_ip" {
   type        = string
 }
 
+variable "gateway_ip" {
+  description = "Network gateway IP (for admin SSH tunnel access to Tomcat)"
+  type        = string
+  default     = ""
+}
+
 # Network - Database VM IP for connection
 variable "db_vm_ip" {
   description = "IP address of the Database VM (for /etc/hosts)"

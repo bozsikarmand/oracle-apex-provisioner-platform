@@ -37,7 +37,7 @@ error() { echo -e "\033[0;31m[ERROR]\033[0m $*" >&2; }
 
 # Get a value from decrypted bootstrap YAML
 boot_get() {
-  echo "$BOOTSTRAP_SECRETS" | yq -r ".$1 // empty"
+  echo "$BOOTSTRAP_SECRETS" | jq -r ".$1 // \"\""
 }
 
 # =============================================================================
@@ -51,7 +51,7 @@ load_secrets() {
   fi
 
   info "Decrypting bootstrap secrets..."
-  BOOTSTRAP_SECRETS=$(sops --decrypt "$BOOTSTRAP_ENC")
+  BOOTSTRAP_SECRETS=$(sops --decrypt --output-type json "$BOOTSTRAP_ENC")
   ok "Secrets loaded"
 }
 
@@ -181,16 +181,16 @@ store_approle_creds() {
   # Decrypt, update, re-encrypt
   local tmp_yaml
   tmp_yaml=$(mktemp)
-  sops --decrypt "$BOOTSTRAP_ENC" | \
-    yq -y ".openbao_approle_role_id = \"$role_id\" | .openbao_approle_secret_id = \"$secret_id\"" \
+  sops --decrypt --output-type json "$BOOTSTRAP_ENC" | \
+    jq ".openbao_approle_role_id = \"$role_id\" | .openbao_approle_secret_id = \"$secret_id\"" \
     > "$tmp_yaml"
 
   cd "$SCRIPT_DIR"
-  sops --encrypt "$tmp_yaml" > "$BOOTSTRAP_ENC"
+  sops --encrypt --input-type json --output-type yaml "$tmp_yaml" > "$BOOTSTRAP_ENC"
   rm -f "$tmp_yaml"
 
   # Reload secrets
-  BOOTSTRAP_SECRETS=$(sops --decrypt "$BOOTSTRAP_ENC")
+  BOOTSTRAP_SECRETS=$(sops --decrypt --output-type json "$BOOTSTRAP_ENC")
   ok "AppRole credentials stored"
 }
 

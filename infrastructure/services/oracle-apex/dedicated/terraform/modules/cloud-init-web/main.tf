@@ -169,6 +169,7 @@ locals {
       "firewall-cmd --permanent --zone=public --set-target=DROP",
       "firewall-cmd --permanent --add-service=ssh",
       "firewall-cmd --permanent --add-rich-rule='rule family=ipv4 source address=${var.proxy_vm_ip} port port=8080 protocol=tcp accept'",
+      "if [ -n '${var.gateway_ip}' ]; then firewall-cmd --permanent --add-rich-rule='rule family=ipv4 source address=${var.gateway_ip} port port=8080 protocol=tcp accept'; fi",
       "firewall-cmd --reload",
 
       # SELinux enforcing

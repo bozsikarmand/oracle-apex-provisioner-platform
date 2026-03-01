@@ -131,7 +131,7 @@ BEGIN
 END;
 /
 
--- Create API view (only published apps, no sensitive data)
+-- Create public API view (only published apps, no sensitive data)
 CREATE OR REPLACE VIEW ${SCHEMA_NAME}.PORTFOLIO_APPS_API AS
 SELECT
     id,
@@ -145,6 +145,69 @@ SELECT
 FROM ${SCHEMA_NAME}.PORTFOLIO_APPS
 WHERE is_published = 1
 ORDER BY sort_order, published_date DESC;
+
+-- Create admin view (all apps, all fields)
+CREATE OR REPLACE VIEW ${SCHEMA_NAME}.PORTFOLIO_APPS_ADMIN AS
+SELECT
+    id,
+    app_id,
+    app_name,
+    app_description,
+    app_url,
+    image_url,
+    tags,
+    sort_order,
+    is_published,
+    published_date,
+    created_date,
+    updated_date
+FROM ${SCHEMA_NAME}.PORTFOLIO_APPS
+ORDER BY sort_order, created_date DESC;
+
+-- Trigger: auto-update updated_date on UPDATE
+DECLARE
+    v_count NUMBER;
+BEGIN
+    SELECT COUNT(*) INTO v_count FROM all_triggers
+    WHERE owner = '${SCHEMA_NAME}' AND trigger_name = 'PA_APPS_BIU';
+    IF v_count = 0 THEN
+        EXECUTE IMMEDIATE '
+            CREATE OR REPLACE TRIGGER ${SCHEMA_NAME}.PA_APPS_BIU
+            BEFORE UPDATE ON ${SCHEMA_NAME}.PORTFOLIO_APPS
+            FOR EACH ROW
+            BEGIN
+                :NEW.updated_date := SYSTIMESTAMP;
+            END;
+        ';
+        DBMS_OUTPUT.PUT_LINE('Trigger PA_APPS_BIU created');
+    ELSE
+        DBMS_OUTPUT.PUT_LINE('Trigger PA_APPS_BIU already exists');
+    END IF;
+END;
+/
+
+-- Trigger: set published_date when is_published changes 0 -> 1
+DECLARE
+    v_count NUMBER;
+BEGIN
+    SELECT COUNT(*) INTO v_count FROM all_triggers
+    WHERE owner = '${SCHEMA_NAME}' AND trigger_name = 'PA_APPS_PUB';
+    IF v_count = 0 THEN
+        EXECUTE IMMEDIATE '
+            CREATE OR REPLACE TRIGGER ${SCHEMA_NAME}.PA_APPS_PUB
+            BEFORE UPDATE OF is_published ON ${SCHEMA_NAME}.PORTFOLIO_APPS
+            FOR EACH ROW
+            WHEN (OLD.is_published = 0 AND NEW.is_published = 1)
+            BEGIN
+                :NEW.published_date := SYSTIMESTAMP;
+            END;
+        ';
+        DBMS_OUTPUT.PUT_LINE('Trigger PA_APPS_PUB created');
+    ELSE
+        DBMS_OUTPUT.PUT_LINE('Trigger PA_APPS_PUB already exists');
+    END IF;
+END;
+/
 
 COMMIT;
 EXIT;

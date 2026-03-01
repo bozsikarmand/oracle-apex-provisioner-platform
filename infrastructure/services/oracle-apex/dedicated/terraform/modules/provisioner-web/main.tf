@@ -27,7 +27,7 @@ resource "null_resource" "upload_scripts" {
 
   provisioner "remote-exec" {
     inline = [
-      "sudo mkdir -p /opt/install/scripts",
+      "sudo mkdir -p /opt/install/scripts /opt/install/static",
       "sudo chown -R ${var.ssh_user}:${var.ssh_user} /opt/install",
     ]
   }
@@ -35,6 +35,11 @@ resource "null_resource" "upload_scripts" {
   provisioner "file" {
     source      = "${path.module}/scripts/"
     destination = "/opt/install/scripts"
+  }
+
+  provisioner "file" {
+    source      = "${path.module}/files/"
+    destination = "/opt/install/static"
   }
 
   provisioner "remote-exec" {
