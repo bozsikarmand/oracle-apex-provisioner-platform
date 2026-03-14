@@ -58,6 +58,18 @@ variable "admin_ssh_source_ip" {
   default     = null
 }
 
+variable "oracle_home" {
+  description = "ORACLE_HOME path (e.g., /opt/oracle/product/26ai/dbhomeFree)"
+  type        = string
+  default     = "/opt/oracle/product/26ai/dbhomeFree"
+}
+
+variable "oracle_sid" {
+  description = "Oracle SID for profile.d/oracle.sh"
+  type        = string
+  default     = "FREE"
+}
+
 # Oracle-specific settings
 variable "oracle_user" {
   description = "Oracle OS user"

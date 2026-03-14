@@ -24,13 +24,14 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 log_info "Finalizing Database VM installation..."
 
 # Enable and start Oracle Database service
-# Oracle 26ai Free uses init.d script, not systemd
+# Detect init.d service name dynamically (oracle-free-26ai, oracle-database-free-23ai, etc.)
 log_info "Ensuring Oracle Database service is enabled..."
-if [[ -f /etc/init.d/oracle-free-26ai ]]; then
-    # Use the init.d script
-    /etc/init.d/oracle-free-26ai status || /etc/init.d/oracle-free-26ai start || true
-    # Ensure it starts on boot via chkconfig
-    chkconfig oracle-free-26ai on 2>/dev/null || true
+ORACLE_INITD=$(ls /etc/init.d/oracle-*-* 2>/dev/null | head -1)
+if [[ -n "$ORACLE_INITD" ]]; then
+    ORACLE_SVC_NAME=$(basename "$ORACLE_INITD")
+    log_info "Found init.d service: $ORACLE_SVC_NAME"
+    "$ORACLE_INITD" status || "$ORACLE_INITD" start || true
+    chkconfig "$ORACLE_SVC_NAME" on 2>/dev/null || true
 elif systemctl list-unit-files | grep -q oracle-database; then
     systemctl enable oracle-database || true
     systemctl start oracle-database || true
@@ -99,8 +100,9 @@ cat > /usr/local/bin/db-status << 'STATUSEOF'
 # Database VM Status
 
 echo "=== Service Status ==="
-if [[ -f /etc/init.d/oracle-free-26ai ]]; then
-    /etc/init.d/oracle-free-26ai status 2>/dev/null || echo "oracle-free-26ai: unknown"
+ORACLE_INITD=$(ls /etc/init.d/oracle-*-* 2>/dev/null | head -1)
+if [[ -n "$ORACLE_INITD" ]]; then
+    "$ORACLE_INITD" status 2>/dev/null || echo "$(basename "$ORACLE_INITD"): unknown"
 elif systemctl list-unit-files | grep -q oracle-database; then
     status=$(systemctl is-active oracle-database 2>/dev/null)
     printf "%-20s %s\n" "oracle-database:" "$status"
@@ -133,7 +135,7 @@ log_success "Database VM Installation Complete!"
 echo "============================================================"
 echo ""
 echo "Services:"
-echo "  - Oracle Database: /etc/init.d/oracle-free-26ai status"
+echo "  - Oracle Database: db-status"
 echo ""
 echo "Connection:"
 echo "  - Host: $(hostname -I | awk '{print $1}')"

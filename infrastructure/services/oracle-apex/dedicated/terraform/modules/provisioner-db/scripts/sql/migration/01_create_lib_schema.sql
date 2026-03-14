@@ -5,7 +5,7 @@
 -- The session will already be set to the correct container
 
 -- Create the LIB user (password provided securely via substitution variable)
-CREATE USER LIB IDENTIFIED BY "&lib_password";
+CREATE USER LIB IDENTIFIED BY &lib_password;
 
 -- Grant basic connection and resource privileges
 GRANT CONNECT TO LIB;

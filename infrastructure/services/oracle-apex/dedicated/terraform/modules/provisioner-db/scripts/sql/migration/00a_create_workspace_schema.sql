@@ -22,11 +22,11 @@ BEGIN
     WHERE username = UPPER('&workspace_schema');
 
     IF v_user_exists = 0 THEN
-        EXECUTE IMMEDIATE 'CREATE USER &workspace_schema IDENTIFIED BY "&workspace_password"';
+        EXECUTE IMMEDIATE 'CREATE USER &workspace_schema IDENTIFIED BY &workspace_password';
         DBMS_OUTPUT.PUT_LINE('Created user: &workspace_schema');
     ELSE
         -- Update password if user exists
-        EXECUTE IMMEDIATE 'ALTER USER &workspace_schema IDENTIFIED BY "&workspace_password"';
+        EXECUTE IMMEDIATE 'ALTER USER &workspace_schema IDENTIFIED BY &workspace_password';
         DBMS_OUTPUT.PUT_LINE('User &workspace_schema already exists - updated password');
     END IF;
 END;

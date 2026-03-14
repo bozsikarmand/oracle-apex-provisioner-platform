@@ -5,7 +5,7 @@
 -- The session will already be set to the correct container
 
 -- Create the LIB_LOG user (password provided securely via substitution variable)
-CREATE USER LIB_LOG IDENTIFIED BY "&lib_log_password";
+CREATE USER LIB_LOG IDENTIFIED BY &lib_log_password;
 
 -- Grant basic connection and resource privileges
 GRANT CONNECT TO LIB_LOG;

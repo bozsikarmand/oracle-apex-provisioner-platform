@@ -96,7 +96,7 @@ log_info "  ORACLE_HOME: $ORACLE_HOME"
 # Check if already installed AND configured
 if [[ -d "$ORACLE_HOME" ]]; then
     # Check if database is already running
-    if /etc/init.d/oracle-free-26ai status 2>/dev/null | grep -q "RUNNING"; then
+    if [[ -n "$CONFIG_CMD" ]] && $CONFIG_CMD status 2>/dev/null | grep -q "RUNNING"; then
         log_warn "Oracle Database already installed and running"
         log_warn "Skipping installation"
         exit 0
@@ -326,7 +326,7 @@ EOF
 
         # Verify database was created
         sleep 10  # Give it a moment to settle
-        if ! /etc/init.d/oracle-free-26ai status | grep -q "RUNNING"; then
+        if ! $CONFIG_CMD status | grep -q "RUNNING"; then
             log_error "Oracle Database configuration failed - service not running"
             exit 1
         fi

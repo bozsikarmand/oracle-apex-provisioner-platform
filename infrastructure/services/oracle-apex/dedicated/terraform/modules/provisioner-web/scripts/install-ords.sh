@@ -220,7 +220,7 @@ After=network.target
 Type=simple
 User=ords
 Group=ords
-Environment="JAVA_HOME=/usr/lib/jvm/jre-21"
+Environment="JAVA_HOME=$(dirname $(dirname $(readlink -f $(which java))))"
 Environment="ORDS_HOME=$ORDS_INSTALL_DIR"
 Environment="ORDS_CONFIG=$ORDS_CONFIG_DIR"
 ExecStart=$ORDS_INSTALL_DIR/bin/ords --config $ORDS_CONFIG_DIR serve

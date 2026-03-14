@@ -167,7 +167,7 @@ else
         log_warn "APEX install directory not found, downloading for post-config scripts..."
         cd /tmp
         if [[ ! -f "$APEX_ZIP" ]] || [[ ! -s "$APEX_ZIP" ]]; then
-            wget --progress=bar:force -O "$APEX_ZIP" "$APEX_URL" 2>&1
+            curl -fSL -o "$APEX_ZIP" "$APEX_URL" 2>&1
         fi
         mkdir -p "$(dirname $APEX_INSTALL_DIR)"
         unzip -q "$APEX_ZIP" -d "$(dirname $APEX_INSTALL_DIR)"

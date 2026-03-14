@@ -85,7 +85,6 @@ chown "$TOMCAT_USER":"$TOMCAT_USER" "$TOMCAT_HOME/webapps/ords.war"
 # Check for APEX static files
 # These should have been copied from DB VM by copy-apex-images.sh
 log_info "Checking for APEX static files..."
-APEX_IMAGES_DIR="/opt/ords/images"
 
 if [[ ! -d "$APEX_IMAGES_DIR" ]] || [[ -z "$(ls -A $APEX_IMAGES_DIR 2>/dev/null)" ]]; then
     log_error "APEX images not found at $APEX_IMAGES_DIR"
@@ -131,10 +130,10 @@ chown "$TOMCAT_USER":"$TOMCAT_USER" "$TOMCAT_HOME/conf/Catalina/localhost/ords.x
 log_info "Creating APEX static files context (/i)..."
 cat > "$TOMCAT_HOME/conf/Catalina/localhost/i.xml" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
-<Context docBase="/opt/ords/images" path="/i">
+<Context docBase="$APEX_IMAGES_DIR" path="/i">
     <Resources className="org.apache.catalina.webresources.StandardRoot">
         <PreResources className="org.apache.catalina.webresources.DirResourceSet"
-                      base="/opt/ords/images"
+                      base="$APEX_IMAGES_DIR"
                       webAppMount="/" />
     </Resources>
 </Context>

@@ -199,8 +199,8 @@ locals {
         content     = <<-EOT
           # Oracle environment variables
           export ORACLE_BASE=/opt/oracle
-          export ORACLE_HOME=$ORACLE_BASE/product/26ai/dbhomeFree
-          export ORACLE_SID=FREE
+          export ORACLE_HOME=${var.oracle_home}
+          export ORACLE_SID=${var.oracle_sid}
           export PATH=$ORACLE_HOME/bin:$PATH
           export LD_LIBRARY_PATH=$ORACLE_HOME/lib:$${LD_LIBRARY_PATH:-}
         EOT

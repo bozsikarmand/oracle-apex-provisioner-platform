@@ -313,7 +313,7 @@ export class WorkspaceProvisioner {
   ): Promise<void> {
     // Create user with default tablespace
     await conn.execute(`
-      CREATE USER ${schemaName} IDENTIFIED BY "${password}"
+      CREATE USER ${schemaName} IDENTIFIED BY ${password}
         DEFAULT TABLESPACE USERS
         TEMPORARY TABLESPACE TEMP
         QUOTA UNLIMITED ON USERS
@@ -388,7 +388,7 @@ export class WorkspaceProvisioner {
     // ── 1. Create LIB schema ──
     await onLog('INFO', `Creating LIB schema ${lib}...`);
     await conn.execute(`
-      CREATE USER ${lib} IDENTIFIED BY "${password}"
+      CREATE USER ${lib} IDENTIFIED BY ${password}
         DEFAULT TABLESPACE USERS TEMPORARY TABLESPACE TEMP
         QUOTA UNLIMITED ON USERS
     `);
@@ -400,7 +400,7 @@ export class WorkspaceProvisioner {
     // ── 2. Create LIB_LOG schema ──
     await onLog('INFO', `Creating LIB_LOG schema ${libLog}...`);
     await conn.execute(`
-      CREATE USER ${libLog} IDENTIFIED BY "${password}"
+      CREATE USER ${libLog} IDENTIFIED BY ${password}
         DEFAULT TABLESPACE USERS TEMPORARY TABLESPACE TEMP
         QUOTA UNLIMITED ON USERS
     `);
