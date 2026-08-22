@@ -8,9 +8,20 @@ set -euo pipefail
 echo "=== Installing PostgreSQL 16 ==="
 
 # Variables from environment
-DB_PASSWORD="${DB_PASSWORD:?DB_PASSWORD is required}"
+DB_PASSWORD="${DB_PASSWORD:-}"
+DB_PASSWORD_FILE="${DB_PASSWORD_FILE:-/var/lib/openbao-agent/rendered/db-password}"
 DB_NAME="${DB_NAME:-apex_provisioner}"
 DB_USER="${DB_USER:-provisioner}"
+
+# Read password from rendered file if env var is empty
+if [[ -z "$DB_PASSWORD" && -s "$DB_PASSWORD_FILE" ]]; then
+  DB_PASSWORD=$(cat "$DB_PASSWORD_FILE")
+fi
+
+if [[ -z "$DB_PASSWORD" ]]; then
+  echo "ERROR: DB_PASSWORD is required (or $DB_PASSWORD_FILE must exist)" >&2
+  exit 1
+fi
 
 # Install PostgreSQL 16 module
 dnf module disable -y postgresql 2>/dev/null || true

@@ -40,9 +40,16 @@ variable "bastion_private_key_path" {
 
 # PostgreSQL
 variable "db_password" {
-  description = "PostgreSQL password"
+  description = "PostgreSQL password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
+}
+
+variable "db_password_file" {
+  description = "Path to rendered OpenBao Agent PostgreSQL password file"
+  type        = string
+  default     = "/var/lib/openbao-agent/rendered/db-password"
 }
 
 variable "db_name" {
@@ -59,9 +66,30 @@ variable "db_user" {
 
 # Redis
 variable "redis_password" {
-  description = "Redis password"
+  description = "Redis password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
+}
+
+variable "redis_password_file" {
+  description = "Path to rendered OpenBao Agent Redis password file"
+  type        = string
+  default     = "/var/lib/openbao-agent/rendered/redis-password"
+}
+
+# JWT
+variable "jwt_secret" {
+  description = "JWT signing secret (legacy: prefer rendered file)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "jwt_secret_file" {
+  description = "Path to rendered OpenBao Agent JWT secret file"
+  type        = string
+  default     = "/var/lib/openbao-agent/rendered/jwt-secret"
 }
 
 # Node.js
@@ -105,17 +133,23 @@ variable "app_git_repo" {
 }
 
 variable "git_deploy_key" {
-  description = "SSH private key for cloning private git repositories (deprecated, use git_deploy_key_base64)"
+  description = "SSH private key for cloning private git repositories (deprecated, use git_deploy_key_base64 or rendered file)"
   type        = string
   sensitive   = true
   default     = ""
 }
 
 variable "git_deploy_key_base64" {
-  description = "Base64-encoded SSH private key for cloning private git repositories"
+  description = "Base64-encoded SSH private key for cloning private git repositories (deprecated, prefer rendered file)"
   type        = string
   sensitive   = true
   default     = ""
+}
+
+variable "git_deploy_key_file" {
+  description = "Path to rendered OpenBao Agent SSH deploy key file"
+  type        = string
+  default     = "/var/lib/openbao-agent/rendered/git-deploy-key"
 }
 
 # Infisical configuration

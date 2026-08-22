@@ -19,13 +19,36 @@ echo "=== Deploying Application ==="
 
 # Variables from environment
 APP_DIR="${APP_DIR:-/opt/apex-provisioner}"
-DB_PASSWORD="${DB_PASSWORD:?DB_PASSWORD is required}"
+DB_PASSWORD="${DB_PASSWORD:-}"
+DB_PASSWORD_FILE="${DB_PASSWORD_FILE:-/var/lib/openbao-agent/rendered/db-password}"
 DB_NAME="${DB_NAME:-apex_provisioner}"
 DB_USER="${DB_USER:-provisioner}"
 REDIS_PASSWORD="${REDIS_PASSWORD:-}"
+REDIS_PASSWORD_FILE="${REDIS_PASSWORD_FILE:-/var/lib/openbao-agent/rendered/redis-password}"
+JWT_SECRET="${JWT_SECRET:-}"
+JWT_SECRET_FILE="${JWT_SECRET_FILE:-/var/lib/openbao-agent/rendered/jwt-secret}"
 API_PORT="${API_PORT:-3001}"
 TERRAFORM_REPO_PATH="${TERRAFORM_REPO_PATH:-/opt/oracle-apex-prod}"
 APP_GIT_REPO="${APP_GIT_REPO:-}"
+
+# Read secrets from rendered files if env vars are empty
+read_secret() {
+  local val="$1" file="$2" desc="$3"
+  if [[ -n "$val" ]]; then
+    printf '%s' "$val"
+    return 0
+  fi
+  if [[ -s "$file" ]]; then
+    cat "$file"
+    return 0
+  fi
+  echo "ERROR: $desc is required (or $file must exist)" >&2
+  exit 1
+}
+
+DB_PASSWORD=$(read_secret "$DB_PASSWORD" "$DB_PASSWORD_FILE" "DB_PASSWORD")
+REDIS_PASSWORD=$(read_secret "$REDIS_PASSWORD" "$REDIS_PASSWORD_FILE" "REDIS_PASSWORD")
+JWT_SECRET=$(read_secret "$JWT_SECRET" "$JWT_SECRET_FILE" "JWT_SECRET")
 
 # Infisical configuration (for runtime secret management)
 INFISICAL_SITE_URL="${INFISICAL_SITE_URL:-}"
@@ -85,6 +108,9 @@ INFISICAL_CLIENT_SECRET=${INFISICAL_CLIENT_SECRET}
 
 # Environment
 NODE_ENV=production
+
+# JWT
+JWT_SECRET=${JWT_SECRET}
 
 # Config encryption (auto-generated if not set)
 CONFIG_ENCRYPTION_KEY=$(openssl rand -hex 32)

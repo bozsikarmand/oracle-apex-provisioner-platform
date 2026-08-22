@@ -9,6 +9,12 @@ echo "=== Installing Redis ==="
 
 # Variables from environment
 REDIS_PASSWORD="${REDIS_PASSWORD:-}"
+REDIS_PASSWORD_FILE="${REDIS_PASSWORD_FILE:-/var/lib/openbao-agent/rendered/redis-password}"
+
+# Read password from rendered file if env var is empty
+if [[ -z "$REDIS_PASSWORD" && -s "$REDIS_PASSWORD_FILE" ]]; then
+  REDIS_PASSWORD=$(cat "$REDIS_PASSWORD_FILE")
+fi
 
 # Enable and install Redis from EPEL
 dnf install -y epel-release

@@ -102,7 +102,7 @@ resource "null_resource" "install_postgresql" {
 
   provisioner "remote-exec" {
     inline = [
-      "sudo DB_PASSWORD='${var.db_password}' DB_NAME='${var.db_name}' DB_USER='${var.db_user}' /opt/install/scripts/install-postgresql.sh"
+      "sudo DB_PASSWORD='${var.db_password}' DB_PASSWORD_FILE='${var.db_password_file}' DB_NAME='${var.db_name}' DB_USER='${var.db_user}' /opt/install/scripts/install-postgresql.sh"
     ]
   }
 }
@@ -128,7 +128,7 @@ resource "null_resource" "install_redis" {
 
   provisioner "remote-exec" {
     inline = [
-      "sudo REDIS_PASSWORD='${var.redis_password}' /opt/install/scripts/install-redis.sh"
+      "sudo REDIS_PASSWORD='${var.redis_password}' REDIS_PASSWORD_FILE='${var.redis_password_file}' /opt/install/scripts/install-redis.sh"
     ]
   }
 }
@@ -224,6 +224,7 @@ resource "null_resource" "upload_deploy_key" {
 
   provisioner "remote-exec" {
     inline = [
+      "if [[ -s '${var.git_deploy_key_file}' ]]; then sudo cp '${var.git_deploy_key_file}' /tmp/deploy_key; fi",
       "sudo mv /tmp/deploy_key /root/.ssh/deploy_key",
       "sudo chmod 600 /root/.ssh/deploy_key",
       "echo -e 'Host github.com\\n    HostName github.com\\n    User git\\n    IdentityFile /root/.ssh/deploy_key\\n    StrictHostKeyChecking no\\n\\nHost gitlab.com\\n    HostName gitlab.com\\n    User git\\n    IdentityFile /root/.ssh/deploy_key\\n    StrictHostKeyChecking no' | sudo tee /root/.ssh/config > /dev/null",
@@ -260,9 +261,13 @@ resource "null_resource" "deploy_app" {
       sudo \
         APP_DIR='${var.app_dir}' \
         DB_PASSWORD='${var.db_password}' \
+        DB_PASSWORD_FILE='${var.db_password_file}' \
         DB_NAME='${var.db_name}' \
         DB_USER='${var.db_user}' \
         REDIS_PASSWORD='${var.redis_password}' \
+        REDIS_PASSWORD_FILE='${var.redis_password_file}' \
+        JWT_SECRET='${var.jwt_secret}' \
+        JWT_SECRET_FILE='${var.jwt_secret_file}' \
         API_PORT='${var.api_port}' \
         TERRAFORM_REPO_PATH='${var.terraform_repo_path}' \
         APP_GIT_REPO='${var.app_git_repo}' \
