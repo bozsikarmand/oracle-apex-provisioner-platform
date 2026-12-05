@@ -1,5 +1,15 @@
 # APEX Provisioner Platform
 
+> **Status: archived, superseded by [homelab-orchestrator](https://github.com/bozsikarmand/homelab-orchestrator).**
+> This was an earlier, standalone attempt at self-service Oracle APEX provisioning on Proxmox VE.
+> Its ideas (tenant/job model, BullMQ worker, pluggable secret providers) were carried over into
+> homelab-orchestrator, which is the maintained version.
+>
+> **What runs without infrastructure:** the web UI and the API with PostgreSQL and Redis
+> (`pnpm install && docker compose up -d && pnpm db:generate && pnpm db:push && pnpm dev`)
+> and the API unit tests (`pnpm --filter api exec vitest run`). Actual provisioning needs a Proxmox VE cluster
+> and Terraform modules that were kept in a separate private repository, so it cannot be reproduced from here.
+
 Self-service platform for provisioning Oracle APEX environments on Proxmox VE.
 
 ## Architecture
